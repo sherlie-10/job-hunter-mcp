@@ -1,0 +1,69 @@
+# Copy to config.yaml and edit.
+
+profile:                      # shared by all CVs: goes into every email signature
+  name: "Example Candidate"
+  email: "your.real.email@gmail.com"
+  phone: "+91-XXXXXXXXXX"
+  links: ["https://www.linkedin.com/in/your-profile", "https://github.com/your-handle"]
+
+# One track per CV. A job is mapped to a track by its TITLE (longest matching keyword wins).
+# The track decides: which CV is scored against, which CV is attached to the Gmail draft,
+# which skills count toward the fit score, and the summary line used in the email.
+tracks:
+  - name: ai_engineer
+    cv_path: "ai-engineering.pdf"      # put all 3 PDFs in this folder
+    titles: ["ai engineer", "genai", "generative ai", "llm engineer", "machine learning engineer",
+             "ml engineer", "ai solutions", "prompt engineer", "nlp engineer", "ai developer"]
+    skills: [python, llm, rag, langchain, langgraph, hugging face, nlp, ragas, prompt engineering,
+             knowledge graph, vector database, api, java, spring boot, react, sql]
+    summary: "Add a short description of your relevant skills."
+
+  - name: ai_test_engineer
+    cv_path: "ai-testing.pdf"         # rename to your real file
+    titles: ["ai test", "ai qa", "llm test", "ai quality", "ai evaluation", "llm evaluation",
+             "sdet", "qa engineer", "test engineer", "test automation", "quality engineer",
+             "quality assurance"]
+    skills: [llm evaluation, golden dataset, rubric, llm-as-judge, regression testing, ragas,
+             postman, api testing, test automation, python, sql, test cases, bug, benchmark]
+    summary: "Add a short description of your relevant skills."
+
+  - name: operations
+    cv_path: "operations.pdf"              # rename to your real file
+    titles: ["operations associate", "operations analyst", "operations executive",
+             "operations specialist", "operations coordinator", "business operations",
+             "process associate", "process executive", "claims", "customer operations",
+             "support operations", "associate operations"]
+    skills: [operations, claims, insurance, total loss, process, sla, quality, reporting, excel,
+             customer service, documentation, stakeholder, data entry, compliance]
+    summary: "Add a short description of your relevant skills."
+
+search:
+  exclude_title_words: ["senior", "sr.", "lead", "staff", "principal", "manager",
+                        "director", "head", "vp", "architect", "intern"]   # drop 'intern' if you want internships
+  max_years_experience: 2          # skip postings requiring more than this
+  max_age_minutes: 60              # "posted within the last hour"
+  locations: ["india", "pune", "mumbai", "bengaluru", "bangalore", "hyderabad", "remote india"]
+  min_score: 55                    # 0-100 fit score needed to notify / draft
+
+# Public ATS boards. Tokens are the slug in the company's careers URL, e.g.
+#   boards.greenhouse.io/<token>   jobs.lever.co/<token>   jobs.ashbyhq.com/<token>
+# These are EXAMPLES, replace with companies you want. Run `python -m jobhunter.poll check`.
+boards:
+  greenhouse: [stripe, databricks]
+  lever: [palantir]
+  ashby: [notion, ramp]
+  smartrecruiters: []  # company identifiers from careers.smartrecruiters.com/<identifier>
+
+gmail:
+  create_drafts: false              # saves drafts only; you press Send
+  credentials_file: "credentials.json"
+  token_file: "token.json"
+
+llm:
+  model: "claude-sonnet-4-6"
+  use_for_scoring: false
+  use_for_drafting: false
+
+poll:
+  interval_minutes: 10
+  db_path: "data/jobs.db"
