@@ -6,6 +6,8 @@ ask you to email HR, and saves a **Gmail draft with your CV attached**. You revi
 No LinkedIn login or scraping: jobs come from public ATS feeds (Greenhouse, Lever, Ashby, SmartRecruiters). For LinkedIn
 jobs, turn on LinkedIn's own job-alert emails; for recruiter names, paste the profile text into the chat.
 
+Start with the [user guide and demo walkthrough](docs/user-guide.md).
+
 ## Setup (10 minutes)
 ```bash
 python -m venv .venv && source .venv/bin/activate
@@ -102,7 +104,7 @@ Tools: `shortlist_jobs`, `fetch_new_jobs`, `score_job_fit`, `draft_hr_message`, 
 - Scoring uses Claude when `ANTHROPIC_API_KEY` is set, otherwise keyword overlap with `profile.skills`.
 
 ## Optional company directory
-The public repository starts with configured boards. To populate the private local
+The example configuration starts with a small set of boards. To populate the private local
 directory from its upstream source, run:
 
 ```bash
