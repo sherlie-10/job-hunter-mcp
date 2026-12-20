@@ -1,0 +1,9 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Owner workspace | Job Hunter</title><link rel="stylesheet" href="/static/style.css"></head><body>
+<header class="topbar"><a class="brand" href="/"><span class="logo">J</span>Job Hunter.</a><nav><a href="/">Public demo</a><a href="/engineering">Engineering</a></nav></header>
+<main class="login-shell"><section class="panel"><h1>Owner workspace</h1>
+{% if error %}<p class="notice" role="alert">{{ error }}</p>{% endif %}
+{% if mode == 'google' %}<p>Only the configured, verified Google account can enter the workspace. Sign-in requests your identity only, not Gmail or Drive access.</p><a class="primary-link" href="/auth/google">Continue with Google ↗</a>
+{% elif mode == 'password' %}<p>This workspace is restricted to its owner. Enter the private access code stored in your Render service's environment.</p><form method="post" action="/login"><input type="hidden" name="csrf" value="{{ csrf }}"><label>Access code<input type="password" name="password" autocomplete="current-password" required maxlength="200"></label><button type="submit">Unlock workspace</button></form>
+{% elif mode == 'locked' %}<p>Owner access is temporarily disabled until the authorization configuration is complete.</p>
+{% else %}<p>Google authorization has not been configured. The current workspace stores data only on the current browser; it is not an account.</p><a class="primary-link" href="/workspace">Continue to on-device workspace ↗</a>{% endif %}
+<p class="muted">Public career discovery and the engineering overview require no account.</p></section></main></body></html>

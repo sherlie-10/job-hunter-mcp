@@ -264,3 +264,27 @@ a local .eml draft with a selected attachment. No email is sent, and no applicat
 is submitted. Direct Gmail API drafts with attachments, expanded local company
 directory, LLM scoring and automated polling remain in the existing local MCP
 app; this free hosted workspace cannot access local files or OAuth credentials.
+
+### Portfolio engineering walkthrough and owner access
+
+The deployed `/engineering` page documents the actual architecture and executes
+ten deterministic synthetic regression examples against the eligibility and
+deduplication functions. These are not production accuracy estimates. The
+read-only `/api/status` route reports aggregate feed health without personal data.
+
+For private owner access, configure `WORKSPACE_ACCESS_PASSWORD` (random 20+ character
+access code) and `WORKSPACE_SESSION_KEY` (random 32+ character signing key) in the
+Render service's Environment page, never in Git. Incomplete configuration locks
+the workspace. Unconfigured local development remains device-only. The public
+demo and engineering page remain accessible without authentication.
+The owner login uses secure, HTTP-only SameSite cookies, CSRF checks, and bounded
+failed attempts. Browser-stored data remains unencrypted and device-specific;
+sign-out gates the server page but does not erase localStorage.
+
+Alternatively, configure Google OIDC using `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
+`WORKSPACE_OWNER_EMAIL`, and `WORKSPACE_SESSION_KEY`. Create a Web OAuth client
+with the exact redirect URI `https://job-hunter-mcp.onrender.com/auth/callback`.
+Only the configured verified email is accepted; the app requests openid/email
+scope and does not store Google access tokens or request Gmail permissions.
+Partial Google configuration fails closed. The OAuth integration requires Google
+Cloud setup and an end-to-end authorization test before enabling on production.

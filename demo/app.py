@@ -5,13 +5,15 @@ import copy
 import threading
 import time
 from datetime import datetime, timedelta, timezone
-from flask import Flask, render_template, request, jsonify
+from flask import Flask, render_template, request, jsonify, session
 
 from jobhunter.discovery import ats_source, google_url
 from jobhunter.fetchers import fetch_all
 from jobhunter.models import Job
 from jobhunter.emailfind import extract_apply_email
 from jobhunter.search import rank_jobs
+from demo.auth import install_auth
+from demo.evaluation import evaluate
 
 TRACKS = {
     "ai_engineer": ("AI Engineering", ["ai engineer", "genai", "generative ai", "llm engineer", "machine learning engineer", "ml engineer", "ai developer", "ai solutions", "prompt engineer", "nlp engineer"], ["python", "llm", "rag", "langchain", "sql", "vector database", "api", "machine learning"]),
@@ -133,9 +135,10 @@ def company_boards():
                   key=lambda row: row["name"].casefold())
 
 
-def create_app(feed=None):
+def create_app(feed=None, auth_settings=None, oauth_client=None):
     app = Flask(__name__)
     cache = feed if feed is not None else Feed()
+    install_auth(app, auth_settings, oauth_client)
 
     @app.after_request
     def headers(response):
@@ -150,6 +153,19 @@ def create_app(feed=None):
     @app.get("/healthz")
     def health():
         return jsonify(status="ok", mode="read-only-demo")
+
+    @app.get("/engineering")
+    def engineering():
+        return render_template("engineering.html", results=evaluate(),
+                               board_count=sum(len(v) for v in BOARDS.values()),
+                               source_count=len(BOARDS), windows=WINDOWS)
+
+    @app.get("/api/status")
+    def api_status():
+        jobs, errors, checked, loading = cache.snapshot(refresh=False) if isinstance(cache, Feed) else cache.snapshot()
+        return jsonify(configured_boards=sum(len(v) for v in BOARDS.values()), sources=len(BOARDS),
+                       fetched=len(jobs), fetch_errors=errors, refreshing=loading,
+                       checked_at=checked.isoformat() if checked else None)
 
     @app.get("/")
     @app.get("/workspace")
@@ -183,7 +199,8 @@ def create_app(feed=None):
                                loc=loc, include=include, sample=sample, tracks=TRACKS,
                                locations=LOCATIONS, board_count=sum(len(v) for v in BOARDS.values()),
                                google_link=link, windows=WINDOWS, workspace=workspace, route=route,
-                               companies=company_boards(),
+                               companies=company_boards(), auth_mode=app.config["WORKSPACE_AUTH"],
+                               logout_csrf=session.get("logout_csrf", ""),
                                wider_hours=next((value for value in WINDOWS if value > hours), None))
     return app
 
