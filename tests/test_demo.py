@@ -1,0 +1,80 @@
+from datetime import datetime, timezone
+from demo.app import create_app, samples, shortlist, Feed, CONFIG
+from jobhunter.models import Job
+
+
+class FakeFeed:
+    def __init__(self):
+        self.calls = 0
+    def snapshot(self):
+        self.calls += 1
+        jobs = samples(datetime.now(timezone.utc))
+        jobs[0].url = "https://jobs.lever.co/example/role"
+        jobs[0].source = "lever"
+        jobs[0].description += " Email private-test@example.com."
+        jobs[1].url = "javascript:alert(1)"
+        return jobs, 1, datetime.now(timezone.utc), False
+
+
+def test_public_read_only_dashboard():
+    feed = FakeFeed()
+    client = create_app(feed).test_client()
+    r = client.get("/")
+    assert r.status_code == 200
+    assert b"Junior AI Engineer" in r.data
+    assert b"https://jobs.lever.co/example/role" in r.data
+    assert b"private-test@example.com" not in r.data
+    assert b"javascript:alert" not in r.data
+    assert b"Operations Associate" not in r.data
+    assert r.headers["Content-Security-Policy"].startswith("default-src 'none'")
+    assert r.headers["Cache-Control"] == "no-store"
+    assert client.post("/").status_code == 405
+    assert client.get("/healthz").json == {"status": "ok", "mode": "read-only-demo"}
+    for route in ["/config.yaml", "/token.json", "/credentials.json", "/data/jobs.db", "/gmail", "/api/draft"]:
+        assert client.get(route).status_code == 404
+    assert feed.calls == 1
+
+
+def test_filter_and_sample_are_isolated():
+    feed = FakeFeed()
+    client = create_app(feed).test_client()
+    result = client.get("/?mode=sample&hours=72&track=operations&location=bengaluru")
+    assert result.status_code == 200
+    assert b"Example Services" in result.data
+    assert b"Sample mode" in result.data
+    assert b"No application link" in result.data
+    assert b"Example Labs" not in result.data
+    assert feed.calls == 0
+    assert client.get("/?hours=invalid&location=invalid&track=invalid").status_code == 200
+
+
+def test_unsafe_url_and_html_escaping():
+    now = datetime.now(timezone.utc)
+    job = Job("lever", "<script>alert(1)</script>", "one", "Junior AI Engineer",
+              "https://jobs.lever.co.evil.test/job", "Pune, India", now,
+              "Python and 1 year experience")
+    rows = shortlist([job], 24, "all", "india", False, now)
+    assert rows[0]["url"] is None
+    class BadFeed:
+        def snapshot(self):
+            return [job], 0, now, False
+    r = create_app(BadFeed()).test_client().get("/")
+    assert b"<script>alert(1)</script>" not in r.data
+    assert b"&lt;script&gt;" in r.data
+
+
+def test_public_config_never_uses_private_features():
+    assert CONFIG["gmail"]["create_drafts"] is False
+    assert CONFIG["llm"]["use_for_scoring"] is False
+    assert CONFIG["google_discovery"]["enabled"] is False
+    assert "poll" not in CONFIG and "profile" not in CONFIG
+    assert all("cv_path" not in track for track in CONFIG["tracks"])
+
+
+def test_feed_errors_are_sanitized_and_no_secret_exposed():
+    def fail(*args, **kwargs):
+        raise RuntimeError("example secret")
+    feed = Feed(fail)
+    feed.refresh()
+    jobs, errors, checked, running = feed.snapshot(refresh=False)
+    assert not jobs and errors > 0 and checked and not running

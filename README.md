@@ -212,3 +212,35 @@ duplicates with the same canonical link are suppressed, including common
 tracking parameters; applied/interview/offer/rejected records are hidden by
 UID or canonical link. Different URLs for the same requisition may still
 escape deduplication. No application is submitted and no email is sent.
+
+## Public portfolio demo (free hosting)
+
+The public dashboard is intentionally separate from the local MCP app. It imports
+the existing ATS fetchers and ranking logic, but uses hard-coded, example skill
+profiles and a bounded set of public company boards. It never calls the private
+configuration loader, SQLite tracker, CV reader, Gmail or LLM APIs. It does not
+accept CVs, secret inputs or arbitrary URLs.
+
+Run locally:
+
+```bash
+pip install -r requirements-demo.txt
+gunicorn --workers 1 --threads 4 --bind 0.0.0.0:8000 demo.app:app
+```
+
+Open http://localhost:8000. The live feed begins refreshing on the first page
+request and caches results in memory for 15 minutes; reload after the initial
+refresh. The 24/72-hour filters use actual publication timestamps, not update
+dates. Partial board errors are displayed. Sample mode is explicitly fictional
+and never provides application links. The example keyword score is not a
+personal CV score or a probability of hiring.
+
+Deploy with the root `render.yaml` Blueprint or a Render Python web service:
+free instance, build `pip install -r requirements-demo.txt`, start
+`gunicorn --workers 1 --threads 4 --bind 0.0.0.0:$PORT demo.app:app`, health
+check `/healthz`. No credentials or environment secrets are needed. Free-tier
+instances may sleep and restart, and the memory cache is intentionally disposable.
+Do not configure Gmail, private config files, CVs or paid API keys on the
+public service. Google ATS search links can be opened manually for free.
+
+CI runs the original local MCP test suite and dashboard tests on push and PR.

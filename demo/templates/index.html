@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Fresh public ATS listings for early-career AI, QA and operations roles in India.">
+<title>Job Hunter | Career radar</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header class="topbar"><div class="brand"><span class="logo">J</span><span>Job Hunter<span class="dot">.</span></span></div><nav><a href="https://github.com/sherlie-10/job-hunter-mcp" target="_blank" rel="noopener noreferrer">GitHub ↗</a><span class="pill">Public demo</span></nav></header>
+<main>
+<section class="hero"><div><p class="eyebrow">EARLY CAREER · INDIA</p><h1>Find your next<br><em>opportunity.</em></h1><p class="intro">Fresh company career listings, ranked against example skill profiles. Apply directly, on your terms.</p></div><div class="hero-mark" aria-hidden="true"><span></span><span></span><span></span><b>↗</b></div></section>
+<section class="stats" aria-label="Search statistics">
+<div><p>Public boards configured</p><strong>{{ board_count }}</strong></div><div><p>{{ 'Sample' if sample else 'Fetched' }} listings</p><strong>{{ fetched }}</strong></div><div><p>Matching roles</p><strong>{{ rows|length }}</strong></div></section>
+<section class="panel">
+<div class="panel-head"><h2>Find a role</h2><a class="mode" href="{{ url_for('home', mode='live' if sample else 'sample', hours=hours, track=track, location=loc, unclear='1' if include else '0') }}">{{ 'Back to live listings' if sample else 'Explore sample data' }} ↗</a></div>
+<form method="get" action="/">
+<input type="hidden" name="mode" value="{{ 'sample' if sample else 'live' }}">
+<div class="filters">
+<label>Posted within<select name="hours"><option value="24" {% if hours == 24 %}selected{% endif %}>Last 24 hours</option><option value="72" {% if hours == 72 %}selected{% endif %}>Last 72 hours</option></select></label>
+<label>Role category<select name="track"><option value="all">All categories</option>{% for key, value in tracks.items() %}<option value="{{ key }}" {% if track == key %}selected{% endif %}>{{ value[0] }}</option>{% endfor %}</select></label>
+<label>Location<select name="location">{% for key, value in locations.items() %}<option value="{{ key }}" {% if loc == key %}selected{% endif %}>{{ value[0] }}</option>{% endfor %}</select></label>
+<button type="submit">Search roles →</button>
+</div><label class="check"><input type="checkbox" name="unclear" value="1" {% if include %}checked{% endif %}> Include roles with unclear experience requirements</label>
+</form>
+{% if sample %}<div class="notice">Sample mode — these are invented companies and jobs for demonstrating filters and scoring. No applications are available.</div>
+{% elif loading %}<div class="notice">Refreshing public ATS feeds. Search again in a moment to view the latest snapshot.</div>
+{% elif checked %}<div class="status">Last refresh: {{ checked.strftime('%d %b %Y, %H:%M UTC') }} · {{ errors }} board fetch errors. {% if errors == board_count %}All feeds failed; no live result is verified.{% endif %}</div>
+{% else %}<div class="notice">No live snapshot yet.</div>{% endif %}
+</section>
+<div class="results-head"><h2>{{ 'Sample' if sample else 'Live' }} opportunities <span>{{ rows|length }}</span></h2><a class="mode" href="{{ google_link }}" target="_blank" rel="noopener noreferrer">Search more ATS sites on Google ↗</a></div>
+{% if rows %}<section class="jobs">{% for row in rows %}<article class="job">
+<div class="job-top"><span class="tag">{{ row.track }}</span><span class="fresh">{{ 'Last 24h' if row.freshness == 'within_24h' else 'Last 72h' }}</span></div>
+<h3>{{ row.title }}</h3><p class="company">{{ row.company }} · {{ row.location }}</p>
+<div class="match"><strong>{{ row.score }}<small>/100</small></strong><div><b>Example skill fit</b><p>{{ row.experience }}</p></div></div>
+<div class="skills">{% for skill in row.matched[:5] %}<span>{{ skill }}</span>{% endfor %}</div>
+<div class="job-foot"><span>{{ row.posted }}<br>{{ row.source }} · {{ 'Sample' if sample else 'ATS feed listing' }}</span>{% if row.url and not sample %}<a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">View role ↗</a>{% else %}<span>No application link</span>{% endif %}</div>
+</article>{% endfor %}</section>
+{% else %}<section class="empty"><h3>{% if loading %}Checking for fresh jobs…{% else %}No matching roles in this snapshot{% endif %}</h3><p>Try the 72-hour window, a wider location or the Google ATS search. We never substitute older jobs for fresh postings.</p><a href="{{ url_for('home', hours=72, track=track, location=loc, mode='sample' if sample else 'live', unclear='1' if include else '0') }}">Try last 72 hours →</a></section>{% endif %}
+</main><footer><b>Job Hunter.</b><p>Read-only portfolio demo. No CV uploads, accounts, email sending or applications. Posting dates and listing availability are best-effort; example scores are not hiring probabilities.</p></footer>
+</body></html>

@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: job-hunter-mcp
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements-demo.txt
+    startCommand: gunicorn --workers 1 --threads 4 --bind 0.0.0.0:$PORT demo.app:app
+    healthCheckPath: /healthz
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.10
