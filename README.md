@@ -1,338 +1,264 @@
-# job-hunter MCP
+# Job Hunter MCP
 
-Finds **fresh entry-level jobs within minutes**, scores them against your CV, detects postings that
-ask you to email HR, and saves a **Gmail draft with your CV attached**. You review and press Send.
+**Fresh job discovery, explainable CV matching, and human-in-the-loop application tracking.**
 
-No LinkedIn login or scraping: jobs come from public ATS feeds (Greenhouse, Lever, Ashby, SmartRecruiters). For LinkedIn
-jobs, turn on LinkedIn's own job-alert emails; for recruiter names, paste the profile text into the chat.
+[![CI](https://github.com/sherlie-10/job-hunter-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/sherlie-10/job-hunter-mcp/actions/workflows/ci.yml)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB)
+![MCP](https://img.shields.io/badge/Protocol-MCP-555555)
+![Flask](https://img.shields.io/badge/Web-Flask-000000)
+![Deployment](https://img.shields.io/badge/Render-Free%20tier-46E3B7)
 
-Start with the [user guide and demo walkthrough](docs/user-guide.md).
+[**Try the live dashboard**](https://job-hunter-mcp.onrender.com/) · [**Explore the engineering showcase**](https://job-hunter-mcp.onrender.com/engineering) · [User guide](docs/user-guide.md)
 
-## Setup (10 minutes)
+## Overview
+
+Job Hunter MCP is a Python-based job discovery and application management system designed to help early-career candidates find relevant openings directly from employer career pages.
+
+Instead of relying solely on crowded job boards, it integrates public Applicant Tracking System (ATS) feeds, filters jobs by freshness and eligibility, ranks opportunities against candidate skills, and supports a controlled recruiter-email and application-tracking workflow.
+
+The project includes a deployed Flask portfolio dashboard, an access-controlled personal browser workspace, and a separate local Model Context Protocol (MCP) server. Applications are always submitted manually by the candidate; the application never sends emails.
+
+### Project highlights
+
+| Metric | Latest verified release |
+| --- | --- |
+| Employer directory | 672 distinct employer entries |
+| Configured public ATS board IDs | 320 across four hosted providers |
+| Search windows | 24 hours, 3, 5, 7, 14 and 30 days |
+| Automated tests | 82 passed (74 Python + 8 JavaScript) |
+| Deployment | Render free tier |
+| Continuous integration | [Passing GitHub Actions run](https://github.com/sherlie-10/job-hunter-mcp/actions/runs/50631104385) |
+
+Directory and board counts are configuration/snapshot counts, not a count of live vacancies or proof every board responds.
+
+## Features
+
+| Capability | Implementation |
+| --- | --- |
+| ATS discovery | Greenhouse, Lever, Ashby and SmartRecruiters on the hosted demo; Recruitee additionally supported locally |
+| Freshness filtering | Distinguishes actual publication timestamps from edits and unknown dates |
+| Expanded discovery | Employer career directory and Google ATS search links; optional structured search-provider ingestion locally |
+| Early-career eligibility | Extracts required experience ranges, months, junior signals and preferred requirements |
+| CV matching | Skills, project skills, degree and relevant professional experience in the owner workspace; optional LLM scoring locally |
+| Explainability | Matched skills, gaps, experience evidence and qualification review flags |
+| Deduplication | Canonical posting URLs, source IDs and tracker-aware filtering |
+| Listing validation | Board membership, bounded best-effort link validation and explicit closure detection |
+| Application tracker | Status, notes, follow-up reminders and private backup export |
+| Recruiter assistance | Editable drafts; local Gmail API draft creation with CV attachment, or browser compose preview |
+| Engineering evaluation | Deterministic regression examples, automated tests, feed health endpoint and CI |
+
+## System architecture
+
+```mermaid
+flowchart TD
+    A["Public ATS feeds"] --> B["Provider adapters and normalization"]
+    B --> C["Freshness, location, entry-level filters"]
+    C --> D["Deduplication and listing validation"]
+    D --> E["Track classification and ranking"]
+    E --> F["Flask public dashboard"]
+    E --> G["Owner workspace — authenticated"]
+    E --> H["Local MCP server / CLI / inbox"]
+    G --> I["Browser-local CV profiles, personal matching, tracker"]
+    H --> J["Private CV files, scoring, SQLite tracker"]
+    H --> K["Optional local Gmail draft API"]
+    L["Employer directory / Google ATS links"] --> F
+    L --> G
+    M["Optional local structured discovery fallback"] --> C
+    I --> N["Human reviews and applies manually"]
+    J --> N
+    K --> N
+```
+
+The hosted dashboard and local MCP share job-fetching and ranking utilities but have deliberately separate data boundaries. Personal CV files, local tracker databases, Gmail credentials and optional LLM keys are not deployed to the public service.
+
+### Technology stack
+
+- **Python 3.12 / MCP SDK** — tool server, job pipeline and CLI.
+- **HTTPX, Requests, BeautifulSoup** — public provider APIs and structured posting parsing.
+- **Flask, Jinja, JavaScript, CSS** — SSR dashboard and browser-local workflows.
+- **SQLite** — local tracking and deduplication.
+- **PyPDF, Gmail API / OAuth** — optional local CV reading and draft creation.
+- **Anthropic API** — optional local AI-assisted scoring/drafting, disabled by default.
+- **Pytest, Node test runner, GitHub Actions** — regression testing.
+- **Gunicorn, Render** — free hosted deployment.
+
+## How matching works
+
+1. **Normalize:** Convert ATS responses into consistent job records with a title, company, location, publication evidence and link.
+2. **Filter:** Apply the selected time window, role category, location and early-career criteria.
+3. **Validate:** Suppress canonical-link duplicates and exclude explicitly closed listings when detected.
+4. **Extract evidence:** Identify numeric experience minimums/ranges, months, no-experience and junior signals. Keep missing or ambiguous requirements for review.
+5. **Rank:** Compare recognized posting skills with the selected CV profile and project skill tags. The owner can sort by personal match or original ranking.
+6. **Review:** Show skill coverage, separately compare education and professional experience, and allow manual selection of the CV and application link.
+
+For the hosted personal workspace, the skill-coverage score is:
+
+```
+recognized posting skills covered by profile or project skills
+------------------------------------------------------------ × 100
+              recognized skills mentioned in posting
+```
+
+If no recognized skills are identified, the score is unavailable. Experience and qualification comparisons are separate from this percentage. A missing experience requirement is a potential match, not confirmed eligibility. The hosted matcher is **rule-based**, not a trained ML model or hiring-probability predictor.
+
+The three supported CV tracks are AI Engineering, QA & AI Evaluation, and Operations. The existing local pipeline supports optional LLM scoring using private configuration; enabling it can share CV/job content with that provider and may incur charges.
+
+## Live demo
+
+The [public dashboard](https://job-hunter-mcp.onrender.com/) offers live ATS results and an explicitly fictional sample mode, with no owner data or automatic application actions. The [engineering page](https://job-hunter-mcp.onrender.com/engineering) shows ten deterministic synthetic evaluation cases; these are regression checks, not an estimate of real-world matching accuracy.
+
+The owner workspace supports:
+
+- CV profile labels, verified skills, project skill tags, qualification and relevant professional experience in months.
+- Personal matching, saved jobs, follow-ups, notes and application tracking.
+- Searchable employer directory spanning product companies, IT services, advisory, startups, banking/GCC, industrial and business services.
+- Editable recruiter email preview, Gmail compose handoff, and local `.eml` draft export.
+- Browser-local data export/import.
+
+Personal data lives in browser localStorage, not in a hosted database. It does not sync between devices, is not encrypted at rest by this app, and can be lost when browser storage is cleared. Use a trusted device and keep an appropriate private backup. Sign-out does not erase browser-local data. The hosted workspace cannot access local CV files directly or create Gmail API drafts.
+
+## Getting started locally
+
+Requires Python 3.12 recommended. Run from the repository root:
+
 ```bash
-python -m venv .venv && source .venv/bin/activate
+git clone https://github.com/sherlie-10/job-hunter-mcp.git
+cd job-hunter-mcp
+python -m venv .venv
+source .venv/bin/activate
 pip install -r requirements.txt
-cp -n config.example.yaml config.yaml      # edit: your details, target titles, companies
-cp -n .env.example .env                    # optional keys (Anthropic, Telegram)
-# put your CV PDF in this folder (name must match profile.cv_path)
-python -m jobhunter.poll check          # verifies each company board slug works
-python -m jobhunter.poll once --dry-run # see what would match right now, writes nothing
-```
-
-### Gmail drafts (one time)
-Google Cloud Console -> new project -> enable **Gmail API** -> OAuth consent screen (External, add
-yourself as test user) -> Credentials -> **OAuth client ID, Desktop app** -> download as
-`credentials.json` here. First draft opens a browser to authorise. Scope is `gmail.compose` only:
-it can create drafts but cannot read your inbox.
-
-## Run it
-
-### Local application inbox
-
-From the project folder, start the inbox and open the address printed in Terminal.
-
-```bash
-.venv/bin/python -m jobhunter.inbox
-```
-
-Choose a search window and select **Find jobs**. Open postings and review the recommended CV.
-Use **Save to tracker** to record a match, then use **Tracker** to update its status, notes,
-and follow-up date. **Follow-ups** shows scheduled dates, earliest first.
-Use **Preview recruiter email** to review and edit a message locally. Verify the recipient
-and attachment before approving a save to Gmail Drafts. Send the final email yourself in Gmail.
-
-For a read-only search and due follow-up digest, run:
-
-```bash
-.venv/bin/python -m jobhunter.inbox --digest --discovered --days 7
-```
-
-The digest prints to Terminal. Close the inbox server with Control-C.
-
-### Search and apply manually
-
-From the project folder, run a shortlist search and open the generated HTML report in your browser.
-Use a fresh filename each time. The report shows job links, keyword fit, and the CV to use.
-
-```bash
-.venv/bin/python -m jobhunter.search shortlist --discovered --days 7 --html shortlist.html
-```
-
-Add `--track ai_engineer`, `--track ai_test_engineer`, or `--track operations` to focus on one CV.
-Omit `--discovered` to use your config's board selection. The shortlist uses scoring from your
-configured skills locally and skips applications already marked applied, interview, offer or rejected.
-It can run while you apply through a posting in the browser. It creates no drafts or notifications.
-
-To record the displayed matches in the existing tracker, add `--save` when generating your shortlist.
-Existing application records keep their status and notes. After you apply, copy the job ID from the
-report and update it. Quotes keep the ID together in the terminal.
-
-```bash
-.venv/bin/python -m jobhunter.search update 'JOB_ID' applied --notes 'Applied via the careers page'
-.venv/bin/python -m jobhunter.search tracker --status applied
-```
-
-In an MCP client, `shortlist_jobs` returns the same ranked links and CV recommendations. Use
-`track_application` to record a job from the results after you apply.
-
-**Automatic alerts every N minutes** (the "within minutes" part):
-```bash
-python -m jobhunter.poll loop           # interval in config.yaml (poll.interval_minutes)
-```
-or cron every 10 min: `*/10 * * * * cd /path/job-hunter && .venv/bin/python -m jobhunter.poll once`
-
-Each match arrives on Telegram (if configured) or in the terminal:
-`82% | AI Engineer @ acme ... -> Gmail draft ready, review & Send`
-
-**As an MCP server** (ask Claude: "any new AI roles in the last 30 minutes? draft the email for #2"):
-
-Claude Desktop `claude_desktop_config.json`:
-```json
-{ "mcpServers": { "job-hunter": {
-    "command": "/full/path/.venv/bin/python", "args": ["/full/path/server.py"] } } }
-```
-Claude Code: `claude mcp add job-hunter -- /full/path/.venv/bin/python /full/path/server.py`
-
-Tools: `shortlist_jobs`, `fetch_new_jobs`, `score_job_fit`, `draft_hr_message`, `create_gmail_draft`,
-`track_application`, `list_tracked`, `run_pipeline_now`.
-
-## How "within minutes" works
-- Boards are polled every `interval_minutes`; only jobs posted in the last `max_age_minutes` pass.
-- First run marks existing jobs as seen so you are not flooded with old postings.
-- Greenhouse sometimes exposes only `updated_at` (not the original post time), so a recently edited
-  old job can look fresh. Lever and Ashby give real publish times.
-- Scoring uses Claude when `ANTHROPIC_API_KEY` is set, otherwise keyword overlap with `profile.skills`.
-
-## Optional company directory
-The example configuration starts with a small set of boards. To populate the private local
-directory from its upstream source, run:
-
-```bash
-mkdir -p data
-.venv/bin/python -c 'from jobhunter.company_discovery import refresh_directory; print(refresh_directory())'
-```
-
-## Supported job-board sources
-- Greenhouse, Lever and Ashby: public board feeds.
-- SmartRecruiters: public company postings endpoint. Add the company identifier from
-  `https://careers.smartrecruiters.com/<identifier>` under `boards.smartrecruiters`.
-- Workday, SAP SuccessFactors and Oracle Recruiting are not yet generic plug-and-play
-  sources in this version: their public career-site implementations differ by tenant/site.
-  They require site-specific adapters and should not be added as guessed slugs.
-
-## Three CVs (tracks)
-`config.yaml` has a `tracks:` list, one per CV: **ai_engineer**, **ai_test_engineer**, **operations**.
-A job is mapped to a track by its title (longest matching keyword wins, e.g. "AI Test Engineer" -> test
-track, "Operations Associate" -> operations). That track's CV is what gets scored, attached to the Gmail
-draft, and named in the alert. Put all 3 PDFs in the project folder and match the `cv_path` names exactly.
-A title that matches no track is ignored, so add keywords to a track's `titles` to widen it.
-
-## Tuning
-All in `config.yaml`: track `titles` and `skills`, `exclude_title_words`, `max_years_experience`, `locations`,
-`min_score`, and the company `boards` list (add every company you care about; the slug is in their
-careers URL, e.g. `jobs.lever.co/<slug>`).
-
-Set `use_discovered_boards: true` at the top level of your config to add boards from
-`data/companies.db`. This is off by default. The fetcher reads the directory in read-only mode,
-checks each career URL against the supported ATS board hosts, and skips duplicate board keys.
-Enabling it adds up to several hundred boards to each fetch.
-
-## Safety choices (deliberate)
-- Drafts only, never auto-send. A wrong or generic email to a recruiter costs more than 30 seconds of review.
-- No LinkedIn credentials stored anywhere. No Google password; OAuth with the narrowest scope.
-- ATS web forms are not auto-submitted (CAPTCHAs, custom questions); open the link, forms prefill quickly.
-
-## Tests
-`python -m pytest -q` runs offline tests for company discovery, board fetching, filters, scoring,
-email detection, Gmail attachments and deduplication.
-
-### Entry-level search in the application inbox
-
-Open the local inbox at http://127.0.0.1:8765/ and choose **Find jobs**. The inbox
-starts with a 30-day window and searches across roles in Indian locations. It
-includes public postings with a stated minimum of up to one year or an
-entry-level signal such as a graduate title, and excludes obvious campus-only
-recruitment. Check the full posting for eligibility, hiring location and
-experience requirements. You can limit matches to your CV tracks or separately
-include postings whose experience requirements are unclear.
-
-**Companies A–Z** shows all directory records and a selected group of product
-companies. It includes direct career links for companies with unsupported
-posting feeds. Directory membership by itself does not establish current hiring.
-**Add company career board URLs** searches additional supported board homepages
-for that run without writing to your settings or the directory.
-
-## Freshness-first upgrade
-
-The example configuration now defaults to **24 hours** (1440 minutes). Existing
-local configs are not overwritten. Set `search.max_age_minutes: 1440` (or
-4320 for 72 hours). Greenhouse's `updated_at` is not proof of publication;
-updated-only or missing dates are excluded from strict time filters. Date-only
-publication values are interpreted at midnight UTC; treat them as day-level
-estimates. Results have a freshness label, timestamp kind and listing status.
-
-```bash
-python -m jobhunter.search shortlist --hours 24 --fallback-72h --entry-level
-python -m jobhunter.search shortlist --hours 72 --track ai_test_engineer
+cp -n config.example.yaml config.yaml
+cp -n .env.example .env
+python -m jobhunter.poll check
 python -m jobhunter.poll once --dry-run
 ```
 
-In MCP use `shortlist_jobs(hours=24, fallback_72h=True, entry_level=True)`
-or `shortlist_jobs(hours=72)`. Widening is optional and occurs only when no
-24-hour matches remain after tracker filtering. Entry mode uses the configured
-maximum required years, labels uncertain experience, and excludes campus-only
-and senior roles. CV scoring, CV selection, Gmail draft-only creation and
-manual application tracking are unchanged. Shortlists use keyword scoring;
-the pipeline and explicit fit tool retain existing optional LLM CV scoring.
+On Windows, activate the virtual environment using the equivalent PowerShell command. Edit the private `config.yaml` for your roles, skills, locations and CV paths. Keep personal PDFs and credentials out of Git. The example settings work without Gmail credentials or paid APIs.
 
-**Direct boards:** Greenhouse, Lever, Ashby, SmartRecruiters and Recruitee.
-For Recruitee add company slugs under `boards.recruitee`; the public offers
-endpoint is used, and a missing publication timestamp stays unknown.
+### Local inbox and shortlist
 
-**Google fallback:** call `google_search_links(hours=24)` or `hours=72`
-for manual Google searches without credentials. For automated discovery,
-configure a Serper account and set `SERPER_API_KEY` in your local `.env`,
-then set `google_discovery.enabled: true`. Requests may incur provider
-charges. Only title/location queries go to the search provider; no CV is sent.
-If direct boards supply no candidates meeting the configured filters, Google
-results are checked against an HTTPS ATS host allowlist (19 domains including
-Workday, iCIMS, Taleo, SuccessFactors, Workable and others). Only single
-JobPosting JSON-LD records with company/title and non-expired validity are
-ingested. Google's indexing date is not treated as the posting date.
-Some dynamically rendered or blocked ATS pages cannot be parsed. These are
-discovery integrations, **not** native API connectors for every ATS.
+```bash
+python -m jobhunter.inbox
+python -m jobhunter.inbox --digest --discovered --days 7
+python -m jobhunter.search shortlist --hours 24 --fallback-72h --entry-level
+python -m jobhunter.search shortlist --discovered --days 7 --track ai_engineer --html shortlist.html
+```
 
-**Validation and duplicates:** direct API membership is evidence the listing
-was on the board at fetch time. `search.validate_listing_pages: true` checks
-up to `validation_limit` eligible results via GET, rejects explicit closure
-or HTTP 404/410, and treats redirects/403/timeouts as uncertain, not closed.
-Google candidates require structured posting data. This cannot establish that
-a company is actively hiring or guarantee applicant counts. Cross-source
-duplicates with the same canonical link are suppressed, including common
-tracking parameters; applied/interview/offer/rejected records are hidden by
-UID or canonical link. Different URLs for the same requisition may still
-escape deduplication. No application is submitted and no email is sent.
+Open the local inbox address printed in the terminal (normally http://127.0.0.1:8765/). Use Find jobs, Save to tracker, and Follow-ups. Review recruiter recipients, CVs and drafts before use.
 
-## Public portfolio demo (free hosting)
+Omit `--discovered` to search the configured boards only. Add `--save` to the shortlist command to preserve matches without overwriting existing application status and notes.
 
-The public dashboard is intentionally separate from the local MCP app. It imports
-the existing ATS fetchers and ranking logic, but uses hard-coded, example skill
-profiles and a bounded set of public company boards. It never calls the private
-configuration loader, SQLite tracker, CV reader, Gmail or LLM APIs. It does not
-accept CVs, secret inputs or arbitrary URLs.
+```bash
+python -m jobhunter.search update 'JOB_ID' applied --notes 'Applied via careers page'
+python -m jobhunter.search tracker --status applied
+```
 
-Run locally:
+Optional local polling:
+
+```bash
+python -m jobhunter.poll loop
+```
+
+The polling interval is configurable in `config.yaml`; first-run seen-state avoids flooding alerts. Telegram notifications and draft creation are optional. Polling never submits applications or sends email.
+
+### MCP integration
+
+Configure a local MCP client (for example Claude Desktop):
+
+```json
+{
+  "mcpServers": {
+    "job-hunter": {
+      "command": "/full/path/job-hunter-mcp/.venv/bin/python",
+      "args": ["/full/path/job-hunter-mcp/server.py"]
+    }
+  }
+}
+```
+
+Or Claude Code:
+
+```bash
+claude mcp add job-hunter -- /full/path/job-hunter-mcp/.venv/bin/python /full/path/job-hunter-mcp/server.py
+```
+
+| Tool | Purpose |
+| --- | --- |
+| `fetch_new_jobs` | Fetch recent matching listings |
+| `shortlist_jobs` | Rank jobs and recommend a CV track |
+| `google_search_links` | Generate manual ATS discovery searches |
+| `score_job_fit` | Evaluate fit against the local profile/CV |
+| `draft_hr_message` | Prepare recruiter message text |
+| `create_gmail_draft` | Save a local-authorized Gmail draft, optionally with CV |
+| `track_application` | Record status, notes and follow-up |
+| `list_tracked` | Inspect the tracker |
+| `run_pipeline_now` | Execute a polling pass; dry-run by default |
+
+Example: ask your MCP client to run `shortlist_jobs(hours=24, fallback_72h=True, entry_level=True)` or `shortlist_jobs(hours=72)`. Widening to 72 hours is optional and occurs when no 24-hour matches remain after tracker filtering.
+
+### Gmail drafts (optional, local only)
+
+Enable Gmail API in a Google Cloud project, configure OAuth consent and a Desktop OAuth client, and save the downloaded credentials as private `credentials.json`. First draft creation opens authorization in your browser. The application requests the `gmail.compose` scope (which authorizes compose operations including sending); **the implementation only creates drafts**, not send operations. It does not request full inbox read access. Verify every draft and attachment yourself, and send manually in Gmail.
+
+### CV tracks and search coverage
+
+Configure `tracks`, `titles`, `skills`, `cv_path`, excluded title words, locations, `max_years_experience`, `min_score`, and board identifiers in `config.yaml`. Each role is mapped to the configured track using the best title keyword match. Local keyword ranking and optional LLM scoring have distinct behavior.
+
+To populate the optional local employer directory:
+
+```bash
+mkdir -p data
+python -c 'from jobhunter.company_discovery import refresh_directory; print(refresh_directory())'
+```
+
+Set `use_discovered_boards: true` to read supported board identifiers from the directory (off by default). The local fetcher supports Greenhouse, Lever, Ashby, SmartRecruiters and Recruitee. Workday, iCIMS, Taleo, SAP SuccessFactors and similar sites may be discovered through Google links but are not all native feed adapters.
+
+Optional automated Google discovery uses `SERPER_API_KEY` and `google_discovery.enabled: true` in local settings. It may incur provider charges and is disabled in the hosted demo. Only title/location queries go to that search service, not CV data. It validates an HTTPS ATS-host allowlist and parses eligible single-job JSON-LD records. Dynamic or blocked sites may be unavailable.
+
+## Run and deploy the web dashboard
 
 ```bash
 pip install -r requirements-demo.txt
 gunicorn --workers 1 --threads 4 --bind 0.0.0.0:8000 demo.app:app
 ```
 
-Open http://localhost:8000. The live feed begins refreshing on the first page
-request and caches results in memory for 15 minutes; reload after the initial
-refresh. The 24-hour, 3-day, 5-day, 7-day and 14-day filters use actual publication timestamps, not update
-dates. Partial board errors are displayed. Sample mode is explicitly fictional
-and never provides application links. The example keyword score is not a
-personal CV score or a probability of hiring.
+Open http://localhost:8000. Sample mode is fictional and has no application links. Live search refreshes in background batches of 16 boards and displays partial results and fetch errors. Cache lifetime is 15 minutes; reload after the initial refresh.
 
-Deploy with the root `render.yaml` Blueprint or a Render Python web service:
-free instance, build `pip install -r requirements-demo.txt`, start
-`gunicorn --workers 1 --threads 4 --bind 0.0.0.0:$PORT demo.app:app`, health
-check `/healthz`. No credentials or environment secrets are needed. Free-tier
-instances may sleep and restart, and the memory cache is intentionally disposable.
-Do not configure Gmail, private config files, CVs or paid API keys on the
-public service. Google ATS search links can be opened manually for free.
+The root [render.yaml](render.yaml) defines a free Render Python web service with Gunicorn and a health check at `/healthz`. The live `/api/status` endpoint reports aggregate feed health. Free instances may sleep, cold-start and restart; the feed cache is disposable.
 
-CI runs the original local MCP test suite and dashboard tests on push and PR.
+### Owner access and security
 
-### Personal browser workspace
+The deployed owner workspace is access-code protected. To configure an independent deployment, set these in the Render environment, **never in Git**:
 
-Open `/workspace` from the public dashboard. Personal skills, profile labels,
-application status, notes, follow-up dates and editable drafts stay in localStorage
-on the current browser. No account, server-side personal storage, or private API
-keys are required. Do not use on a shared device; localStorage is not encrypted,
-and clearing browser data deletes it. Export a private JSON backup to preserve it.
-CV text pasted for skill extraction is used locally and not saved. Personal scores
-are keyword coverage, not LLM scores or hiring probabilities. The company directory
-shows configured public boards. Eight candidate listings per feed refresh receive
-best-effort page validation; others retain ATS-feed status.
+- `WORKSPACE_ACCESS_PASSWORD`: random access code, at least 20 characters.
+- `WORKSPACE_SESSION_KEY`: random signing key, at least 32 characters.
 
-The workspace provides manual job collection, duplicate detection, tracking,
-follow-ups and a recruiter email preview. Opening Gmail only pre-fills a compose
-window after confirmation: attach the CV and review yourself. Alternatively export
-a local .eml draft with a selected attachment. No email is sent, and no application
-is submitted. Direct Gmail API drafts with attachments, expanded local company
-directory, LLM scoring and automated polling remain in the existing local MCP
-app; this free hosted workspace cannot access local files or OAuth credentials.
+Alternatively configure Google OIDC with `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `WORKSPACE_OWNER_EMAIL` and `WORKSPACE_SESSION_KEY`. Use the exact callback URL for your deployment; the current implementation uses `https://job-hunter-mcp.onrender.com/auth/callback` (adjust the configured public origin in `demo/auth.py` for another hostname). Google login is optional and requires OAuth setup and an end-to-end authorization test before activation. The requested scope is openid/email, not Gmail.
 
-### Portfolio engineering walkthrough and owner access
+Partial auth configurations lock the workspace; a completely unconfigured environment runs in device-only mode and is **not owner-authenticated**. Configure owner auth before making it publicly available. Secure HTTP-only SameSite session cookies, CSRF checks and bounded failed attempts protect the configured owner login. Do not deploy CVs, SQLite databases, private configs, Gmail tokens or paid API keys to the public service.
 
-The deployed `/engineering` page documents the actual architecture and executes
-ten deterministic synthetic regression examples against the eligibility and
-deduplication functions. These are not production accuracy estimates. The
-read-only `/api/status` route reports aggregate feed health without personal data.
+## Testing and reliability
 
-For private owner access, configure `WORKSPACE_ACCESS_PASSWORD` (random 20+ character
-access code) and `WORKSPACE_SESSION_KEY` (random 32+ character signing key) in the
-Render service's Environment page, never in Git. Incomplete configuration locks
-the workspace. Unconfigured local development remains device-only. The public
-demo and engineering page remain accessible without authentication.
-The owner login uses secure, HTTP-only SameSite cookies, CSRF checks, and bounded
-failed attempts. Browser-stored data remains unencrypted and device-specific;
-sign-out gates the server page but does not erase localStorage.
+```bash
+pip install -r requirements.txt -r requirements-demo.txt
+python -m pytest -q
+python -m compileall -q jobhunter demo server.py
+node --test tests/test_workspace.js
+```
 
-Alternatively, configure Google OIDC using `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`,
-`WORKSPACE_OWNER_EMAIL`, and `WORKSPACE_SESSION_KEY`. Create a Web OAuth client
-with the exact redirect URI `https://job-hunter-mcp.onrender.com/auth/callback`.
-Only the configured verified email is accepted; the app requests openid/email
-scope and does not store Google access tokens or request Gmail permissions.
-Partial Google configuration fails closed. The OAuth integration requires Google
-Cloud setup and an end-to-end authorization test before enabling on production.
+[GitHub Actions](.github/workflows/ci.yml) runs the Python suite, compilation checks and JavaScript tests on pushes and pull requests. The latest matching release passed 82 automated tests covering ATS adapters, search filters, freshness, duplicates, tracking, draft behavior, access control, experience evidence and personal skill matching.
 
-### Expanded employer directory
+## Design decisions and limitations
 
-The browser workspace has a curated 99-company directory spanning IT services,
-Big Four/advisory, product software, startups, banking/GCC, industrial and
-business services. The owner can combine name, alphabet, sector and coverage
-filters. 24 configured ATS boards are polled; the remaining 75 entries link to
-public company career portals and a Google ATS search using the chosen role,
-location and time range. A listed employer does not mean it has active vacancies.
-Manual portals are not scraped in the hosted demo. Seven additional
-SmartRecruiters board endpoints were checked for API connectivity before adding;
-current job availability and parsing remain best-effort.
+- **Employer coverage:** 672 employer records do not mean 672 automatically searchable feeds. The hosted dashboard configures 320 board identifiers across four providers and links remaining employers to manual career portals. Some feeds fail, change, or return incomplete data. SmartRecruiters page/detail fetches are bounded for free-hosting reliability.
+- **Freshness:** Greenhouse update timestamps and missing dates are not proof of posting. Optional unverified-date results are labeled separately in the owner workspace; strict searches exclude them. Google's index time is not the posting date.
+- **Listing status:** ATS membership is evidence at fetch time, not proof a vacancy is genuinely hiring. Best-effort validation handles explicit closures and 404/410; redirects, blocks and timeouts remain uncertain. Different URLs can still represent the same requisition.
+- **Matching:** Deterministic keyword and experience extraction can miss synonyms, complex requirements and degree equivalencies. Always review the original job description. The score is not a hiring probability.
+- **Scale:** The free service retains a bounded early-career India candidate set, publishes progressive results, and displays up to 250 ranked rows per search. It does not continuously crawl every employer or every job board.
+- **Human control:** There are no automatic job applications or email sends. Review postings, recipient addresses and CV content manually.
 
-### Larger India employer catalog and search coverage
+Employer catalog source: curated career sites and the public factual career-portal snapshot from [Chayan](https://getchayan.com/career-pages-of-companies-in-india/) (retrieved 20 December 2026; source reports last updated 23 November 2026). Imported city metadata represents directory information, not confirmed job locations; unclassified categories are not guessed.
 
-The hosted workspace merges the curated catalog with the public factual career
-portal snapshot from [Chayan](https://getchayan.com/career-pages-of-companies-in-india/)
-(retrieved 20 December 2026, source reports last updated 23 November 2026).
-It contains 672 distinct employer entries after name/known-alias merging, and
-320 configured board identifiers across four compatible ATS providers.
-Imported categories remain unclassified rather than being guessed. Imported
-city metadata is directory information, not current vacancy location evidence.
+---
 
-The automatic feed checks the allowlisted board identifiers in batches of 16 and
-publishes partial results as batches complete. It retains plausible early-career
-India roles instead of caching all global descriptions. SmartRecruiters page
-and detail requests have a per-board bound for free-hosting reliability; other
-portals remain manual. Connectivity, completeness and vacancies are best-effort.
-
-The 30-day filter remains based on known publication dates. In the owner
-workspace, optional listed roles with unverified publication dates appear with an
-explicit label; they are not counted as confirmed fresh. The public demo defaults
-to strict dates. Expanded AI/ML adjacent title matching is deterministic and
-entry-level requirements still apply.
-
-### Evidence-based personal matching
-
-The private workspace profile stores relevant professional experience in months,
-completed qualification and verified project skill tags in browser-local storage.
-The server extracts numeric experience ranges/months, explicit no-experience
-requirements and early-career signals, preserving ambiguous requirements for
-review. Preferred requirements are identified separately on a best-effort basis.
-The personal browser score is the percentage of recognized skill mentions from
-the posting covered by profile or project skill tags, not a hiring probability.
-Education and experience comparisons are separate; a degree mention or numeric
-minimum does not guarantee eligibility. Missing evidence never becomes a
-positive eligibility claim. Results can be ordered by personal fit or original
-search ranking. No private CV or profile data goes to the hosted server.
+**Portfolio focus:** real API integrations, explainable matching, defensive handling of imperfect external data, evaluation, CI/CD and privacy-conscious human-in-the-loop workflows.
