@@ -288,3 +288,15 @@ Only the configured verified email is accepted; the app requests openid/email
 scope and does not store Google access tokens or request Gmail permissions.
 Partial Google configuration fails closed. The OAuth integration requires Google
 Cloud setup and an end-to-end authorization test before enabling on production.
+
+### Expanded employer directory
+
+The browser workspace has a curated 99-company directory spanning IT services,
+Big Four/advisory, product software, startups, banking/GCC, industrial and
+business services. The owner can combine name, alphabet, sector and coverage
+filters. 24 configured ATS boards are polled; the remaining 75 entries link to
+public company career portals and a Google ATS search using the chosen role,
+location and time range. A listed employer does not mean it has active vacancies.
+Manual portals are not scraped in the hosted demo. Seven additional
+SmartRecruiters board endpoints were checked for API connectivity before adding;
+current job availability and parsing remain best-effort.

@@ -11,7 +11,19 @@
 <label>Restore a tracker backup (replaces current data after confirmation)<input type="file" id="import-tracker" accept=".json,application/json"></label>
 </section>
 <section class="panel workspace-section" id="followups"><h2>Follow-ups</h2><p class="muted">Upcoming and overdue reminders from your tracker. No automatic notifications or emails.</p><div id="followup-list"></div></section>
-<section class="panel workspace-section" id="companies"><h2>Companies A–Z</h2><p class="muted">Configured public ATS boards, not a complete company directory or guarantee of an opening.</p><label>Filter company<input id="company-query" placeholder="Search company"></label><div class="company-grid">{% for c in companies %}<a class="company-item" data-company="{{ c.name }}" href="{{ c.url }}" target="_blank" rel="noopener noreferrer">{{ c.name }} <small>{{ c.source }}</small></a>{% endfor %}</div><p><a href="{{ google_link }}" target="_blank" rel="noopener noreferrer">Discover more ATS postings on Google ↗</a></p></section>
+<section class="panel workspace-section" id="companies">
+<h2>Companies A–Z <span class="directory-count">{{ companies|length }}</span></h2>
+<p class="muted">Explore {{ companies|length }} employers across seven sectors. {{ companies|selectattr('coverage','equalto','auto')|list|length }} configured ATS feeds are searched automatically; the other career portals are manual discovery. A portal does not imply an open job or entry-level vacancy.</p>
+<div class="directory-filters">
+<label>Search company<input id="company-query" placeholder="e.g. Infosys, EY, Barclays"></label>
+<label>Company type<select id="company-category"><option value="">All company types</option>{% for category in companies|map(attribute='category')|unique|sort %}<option value="{{ category }}">{{ category }}</option>{% endfor %}</select></label>
+<label>Search coverage<select id="company-coverage"><option value="">All coverage</option><option value="auto">Automatic ATS feed</option><option value="manual">Career portal / manual</option></select></label>
+</div>
+<div class="alphabet-filter" role="group" aria-label="Filter by first letter"><button type="button" class="letter-filter active" data-letter="" aria-pressed="true">All</button>{% for letter in 'ABCDEFGHIJKLMNOPQRSTUVWXYZ' %}<button type="button" class="letter-filter" data-letter="{{ letter }}" aria-pressed="false"{% if letter not in companies|map(attribute='letter')|list %} disabled{% endif %}>{{ letter }}</button>{% endfor %}</div>
+<p id="company-result-count" role="status" class="muted">{{ companies|length }} companies shown</p>
+<div class="company-grid">{% for c in companies %}<article class="company-item" data-company="{{ c.name }}" data-category="{{ c.category }}" data-coverage="{{ c.coverage }}" data-letter="{{ c.letter }}"><h3>{{ c.name }}</h3><small>{{ c.category }}</small><span class="coverage-label {{ c.coverage }}">{{ 'Automatic ATS · ' + c.source if c.coverage == 'auto' else 'Manual career portal' }}</span><div class="company-actions"><a href="{{ c.url }}" target="_blank" rel="noopener noreferrer">Careers ↗</a><a href="{{ c.google }}" target="_blank" rel="noopener noreferrer">Fresh ATS search ↗</a></div></article>{% endfor %}</div>
+<p class="muted">Fresh ATS search opens Google using your current role, location and date-range filters. Google indexing is best-effort; review the actual posting date and availability. Manual portals may require their own filters.</p>
+</section>
 <section class="panel workspace-section" id="draft">
 <h2>Recruiter email preview</h2><p class="muted">Select a role to prepare an editable draft. Verify the recipient and attach the recommended CV manually in Gmail. Nothing is sent automatically.</p>
 <div class="workspace-grid"><label>Recipient (verify from original posting)<input id="draft-to" type="email" maxlength="254"></label><label>Recommended CV<input id="draft-cv" readonly></label><label class="wide">Subject<input id="draft-subject" maxlength="250"></label><label class="wide">Message<textarea id="draft-body" rows="10" maxlength="6000"></textarea></label></div>

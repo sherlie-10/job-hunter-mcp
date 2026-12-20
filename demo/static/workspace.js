@@ -83,6 +83,9 @@ function draft(j){
   $("draft").scrollIntoView();
 }
 function draftValues(){return {to:$("draft-to").value,cv:$("draft-cv").value,subject:$("draft-subject").value,body:$("draft-body").value};}
+function companyMatches(row,q,category,coverage,letter){
+  return (!q||row.company.toLowerCase().includes(q.toLowerCase()))&&(!category||row.category===category)&&(!coverage||row.coverage===coverage)&&(!letter||row.letter===letter);
+}
 function init(){
   $("profile-name").value=state.name;loadProfile();$("hide-handled").checked=state.hide;
   $("profile-track").addEventListener("change",loadProfile);
@@ -98,7 +101,26 @@ function init(){
   $("hide-handled").addEventListener("change",()=>{state.hide=$("hide-handled").checked;persist();render();});
   document.querySelectorAll("[data-job]").forEach(card=>{const j=JSON.parse(card.dataset.job);card.querySelector(".save-job")?.addEventListener("click",()=>addJob({...j,status:"shortlisted"}));card.querySelector(".draft-job")?.addEventListener("click",()=>draft(j));});
   $("manual-add").addEventListener("click",()=>{const j={title:$("manual-title").value.trim(),company:$("manual-company").value.trim(),url:$("manual-url").value.trim(),track_id:$("manual-track").value,description:$("manual-description").value};if(addJob(j)){for(const id of ["manual-title","manual-company","manual-url","manual-description"])$(id).value="";}});
-  $("company-query").addEventListener("input",()=>{const q=$("company-query").value.toLowerCase();document.querySelectorAll(".company-item").forEach(x=>x.hidden=!x.dataset.company.toLowerCase().includes(q));});
+  let directoryLetter="";
+  function filterCompanies(){
+    const q=$("company-query").value.trim().toLowerCase(),category=$("company-category").value,coverage=$("company-coverage").value;
+    let count=0;
+    document.querySelectorAll(".company-item").forEach(x=>{
+      x.hidden=!companyMatches(x.dataset,q,category,coverage,directoryLetter);
+      if(!x.hidden)count++;
+    });
+    $("company-result-count").textContent=count+" "+(count===1?"company":"companies")+" shown";
+  }
+  $("company-query").addEventListener("input",filterCompanies);
+  $("company-category").addEventListener("change",filterCompanies);
+  $("company-coverage").addEventListener("change",filterCompanies);
+  document.querySelectorAll(".letter-filter").forEach(b=>b.addEventListener("click",()=>{
+    directoryLetter=b.dataset.letter;
+    document.querySelectorAll(".letter-filter").forEach(x=>{
+      const active=x===b;x.classList.toggle("active",active);x.setAttribute("aria-pressed",String(active));
+    });
+    filterCompanies();
+  }));
   $("export-tracker").addEventListener("click",()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(state,null,2)],{type:"application/json"}));const a=el("a");a.href=url;a.download="job-hunter-private-backup.json";a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);});
   $("import-tracker").addEventListener("change",async()=>{const f=$("import-tracker").files[0];if(!f)return;try{if(f.size>12000000)throw Error();const raw=JSON.parse(await f.text());if(!raw||!Array.isArray(raw.jobs)||!raw.profiles)throw Error();if(confirm("Replace your local workspace with this backup?")){state=cleanState(raw);persist();$("profile-name").value=state.name;loadProfile();$("hide-handled").checked=state.hide;restoreDraft();render();}}catch{message("Invalid or oversized backup.");}$("import-tracker").value="";});
   $("save-draft").addEventListener("click",()=>{state.draft=draftValues();if(persist())$("draft-notice").textContent="Draft saved on this device.";});
@@ -119,4 +141,4 @@ function init(){
 }
 function restoreDraft(){for(const key of ["to","cv","subject","body"])$("draft-"+key).value=state.draft?.[key]||"";}
 if(typeof document!=="undefined")init();
-if(typeof module!=="undefined")module.exports={matchSkills,cleanJob,cleanState,same};
+if(typeof module!=="undefined")module.exports={matchSkills,cleanJob,cleanState,same,companyMatches};

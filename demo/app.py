@@ -14,6 +14,7 @@ from jobhunter.emailfind import extract_apply_email
 from jobhunter.search import rank_jobs
 from demo.auth import install_auth
 from demo.evaluation import evaluate
+from demo.company_directory import configured_boards, company_directory
 
 TRACKS = {
     "ai_engineer": ("AI Engineering", ["ai engineer", "genai", "generative ai", "llm engineer", "machine learning engineer", "ml engineer", "ai developer", "ai solutions", "prompt engineer", "nlp engineer"], ["python", "llm", "rag", "langchain", "sql", "vector database", "api", "machine learning"]),
@@ -31,12 +32,7 @@ LOCATIONS = {
     "delhi": ("Delhi NCR", ["delhi", "gurugram", "gurgaon", "noida"]),
 }
 # Fixed, public boards only. No caller-supplied URLs or tokens.
-BOARDS = {
-    "greenhouse": ["stripe", "databricks", "druva", "inmobi", "hackerrank", "meesho"],
-    "lever": ["palantir", "highradius", "paytm", "zeta"],
-    "ashby": ["notion", "ramp", "sarvam", "atlan", "spotdraft", "tekion"],
-    "smartrecruiters": ["BoschGroup"],
-}
+BOARDS = configured_boards()
 WINDOWS = {24: "Last 24 hours", 72: "Last 3 days (72 hours)", 120: "Last 5 days",
            168: "Last 7 days (1 week)", 336: "Last 14 days (2 weeks)"}
 CONFIG = {
@@ -126,15 +122,6 @@ def shortlist(jobs, hours, track, location, include_unclear, now, workspace=Fals
     return rows
 
 
-def company_boards():
-    prefixes = {"greenhouse": "https://job-boards.greenhouse.io/",
-                "lever": "https://jobs.lever.co/", "ashby": "https://jobs.ashbyhq.com/",
-                "smartrecruiters": "https://jobs.smartrecruiters.com/"}
-    return sorted(({"name": token, "source": source, "url": prefixes[source] + token}
-                   for source, tokens in BOARDS.items() for token in tokens),
-                  key=lambda row: row["name"].casefold())
-
-
 def create_app(feed=None, auth_settings=None, oauth_client=None):
     app = Flask(__name__)
     cache = feed if feed is not None else Feed()
@@ -199,7 +186,7 @@ def create_app(feed=None, auth_settings=None, oauth_client=None):
                                loc=loc, include=include, sample=sample, tracks=TRACKS,
                                locations=LOCATIONS, board_count=sum(len(v) for v in BOARDS.values()),
                                google_link=link, windows=WINDOWS, workspace=workspace, route=route,
-                               companies=company_boards(), auth_mode=app.config["WORKSPACE_AUTH"],
+                               companies=company_directory(selected_titles, search_locs, hours) if workspace else [], auth_mode=app.config["WORKSPACE_AUTH"],
                                logout_csrf=session.get("logout_csrf", ""),
                                wider_hours=next((value for value in WINDOWS if value > hours), None))
     return app

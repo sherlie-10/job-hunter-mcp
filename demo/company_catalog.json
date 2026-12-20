@@ -1,0 +1,525 @@
+{
+  "manual": [
+    [
+      "TCS",
+      "IT services & consulting",
+      "https://www.tcs.com/careers/india"
+    ],
+    [
+      "Infosys",
+      "IT services & consulting",
+      "https://www.infosys.com/careers/apply.html"
+    ],
+    [
+      "Wipro",
+      "IT services & consulting",
+      "https://careers.wipro.com/content/India/"
+    ],
+    [
+      "HCLTech",
+      "IT services & consulting",
+      "https://careers.hcltech.com/go/India/9553955"
+    ],
+    [
+      "Tech Mahindra",
+      "IT services & consulting",
+      "https://careers.techmahindra.com/"
+    ],
+    [
+      "LTM (LTIMindtree)",
+      "IT services & consulting",
+      "https://www.ltm.com/india-careers"
+    ],
+    [
+      "Mphasis",
+      "IT services & consulting",
+      "https://careers.mphasis.com/home/hot-jobs/location-search/india.html"
+    ],
+    [
+      "Persistent Systems",
+      "IT services & consulting",
+      "https://careers.persistent.com/"
+    ],
+    [
+      "Accenture",
+      "IT services & consulting",
+      "https://www.accenture.com/in-en/careers/jobsearch"
+    ],
+    [
+      "Capgemini",
+      "IT services & consulting",
+      "https://jobs.capgemini.com/in-en"
+    ],
+    [
+      "IBM",
+      "IT services & consulting",
+      "https://www.ibm.com/in-en/careers/search"
+    ],
+    [
+      "NTT DATA",
+      "IT services & consulting",
+      "https://www.nttdata.com/en-in/careers"
+    ],
+    [
+      "CGI",
+      "IT services & consulting",
+      "https://www.cgi.com/india/en/careers/your-career-starts-here"
+    ],
+    [
+      "EPAM",
+      "IT services & consulting",
+      "https://careers.epam.com/en/jobs/india"
+    ],
+    [
+      "Zensar",
+      "IT services & consulting",
+      "https://www.zensar.com/careers"
+    ],
+    [
+      "Hexaware",
+      "IT services & consulting",
+      "https://fa-etqo-saasfaprod1.fa.ocs.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?lastSelectedFacet=LOCATIONS&selectedLocationsFacet=300000000446279"
+    ],
+    [
+      "Searce",
+      "IT services & consulting",
+      "https://www.searce.com/join-us"
+    ],
+    [
+      "LTTS",
+      "IT services & consulting",
+      "https://www.ltts.com/careers"
+    ],
+    [
+      "Publicis Sapient",
+      "IT services & consulting",
+      "https://careers.publicissapient.com/job-search?country=India"
+    ],
+    [
+      "Tiger Analytics",
+      "IT services & consulting",
+      "https://www.tigeranalytics.com/about-us/current-openings/"
+    ],
+    [
+      "Tredence",
+      "IT services & consulting",
+      "https://www.tredence.com/explore-career-in-ds-with-tredence"
+    ],
+    [
+      "Sopra Steria",
+      "IT services & consulting",
+      "https://careers.smartrecruiters.com/SopraSteria1/soprasteria-in"
+    ],
+    [
+      "Deloitte",
+      "Big Four & advisory",
+      "https://www.deloitte.com/ui/en/careers/careers.html"
+    ],
+    [
+      "EY",
+      "Big Four & advisory",
+      "https://www.ey.com/en_in/careers/job-search"
+    ],
+    [
+      "KPMG",
+      "Big Four & advisory",
+      "https://kpmg.com/in/en/careers.html"
+    ],
+    [
+      "PwC",
+      "Big Four & advisory",
+      "https://www.pwc.in/careers/job-search.html"
+    ],
+    [
+      "Grant Thornton Bharat",
+      "Big Four & advisory",
+      "https://www.grantthornton.in/en/careers/"
+    ],
+    [
+      "BDO India",
+      "Big Four & advisory",
+      "https://www.bdo.in/en-gb/careers"
+    ],
+    [
+      "Barclays",
+      "Banking, finance & GCC",
+      "https://search.jobs.barclays/location/pune-jobs/22545/1269750-1264418-1259229/4"
+    ],
+    [
+      "Citi",
+      "Banking, finance & GCC",
+      "https://jobs.citi.com/search-jobs?k=Citi-India"
+    ],
+    [
+      "JPMorgan Chase",
+      "Banking, finance & GCC",
+      "https://www.jpmorganchase.com/careers/explore-opportunities"
+    ],
+    [
+      "Deutsche Bank",
+      "Banking, finance & GCC",
+      "https://karriere.db.com/explore-the-bank/locations/asia-pacific/pune"
+    ],
+    [
+      "Mastercard",
+      "Banking, finance & GCC",
+      "https://careers.mastercard.com/us/en/pune-india"
+    ],
+    [
+      "Visa",
+      "Banking, finance & GCC",
+      "https://www.visa.co.in/careers.html?linkId=475494083"
+    ],
+    [
+      "Fidelity International",
+      "Banking, finance & GCC",
+      "https://careers.fidelityinternational.com/"
+    ],
+    [
+      "Allstate",
+      "Banking, finance & GCC",
+      "https://www.allstate.jobs/job-search-results/"
+    ],
+    [
+      "UBS",
+      "Banking, finance & GCC",
+      "https://www.ubs.com/global/en/careers/about-us/locations/india.html"
+    ],
+    [
+      "HSBC",
+      "Banking, finance & GCC",
+      "https://portal.careers.hsbc.com/careers?location=India"
+    ],
+    [
+      "Wells Fargo",
+      "Banking, finance & GCC",
+      "https://www.wellsfargojobs.com/en/jobs/?country=India&search="
+    ],
+    [
+      "American Express",
+      "Banking, finance & GCC",
+      "https://careers.americanexpress.com/en/sites/CX_1/jobs?location=India"
+    ],
+    [
+      "FIS",
+      "Banking, finance & GCC",
+      "https://careers.fisglobal.com/us/en/search-results?keywords=India"
+    ],
+    [
+      "NielsenIQ",
+      "Banking, finance & GCC",
+      "https://nielseniq.com/global/en/careers/careers-in-india/"
+    ],
+    [
+      "Honeywell",
+      "Industrial & enterprise",
+      "https://careers.honeywell.com/en/sites/Honeywell?Country=India"
+    ],
+    [
+      "Eaton",
+      "Industrial & enterprise",
+      "https://www.eaton.com/in/en-us/company/careers.html"
+    ],
+    [
+      "Cummins",
+      "Industrial & enterprise",
+      "https://www.cummins.com/en-in/careers"
+    ],
+    [
+      "Schneider Electric",
+      "Industrial & enterprise",
+      "https://careers.se.com/india?lang=en-US"
+    ],
+    [
+      "Emerson",
+      "Industrial & enterprise",
+      "https://hdjq.fa.us2.oraclecloud.com/hcmUI/CandidateExperience/en/sites/CX_1/jobs?mode=location&selectedLocationsFacet=300000029960390&sortBy=POSTING_DATES_DESC"
+    ],
+    [
+      "Microsoft",
+      "Product & software",
+      "https://careers.microsoft.com/v2/global/en/home.html?flt=true&l=en_us&lc=India&o=Relevance&pg=1&pgSz=20&ulcs=false"
+    ],
+    [
+      "Amazon",
+      "Product & software",
+      "https://www.amazon.jobs/en/search?country=IND"
+    ],
+    [
+      "Adobe",
+      "Product & software",
+      "https://www.adobe.com/in/careers.html"
+    ],
+    [
+      "Oracle",
+      "Product & software",
+      "https://www.oracle.com/in/careers/"
+    ],
+    [
+      "SAP",
+      "Product & software",
+      "https://jobs.sap.com/en/jobs/?location=Mumbai"
+    ],
+    [
+      "Salesforce",
+      "Product & software",
+      "https://www.salesforce.com/company/careers/jobs/?bc=OTH&location=India&search="
+    ],
+    [
+      "Freshworks",
+      "Product & software",
+      "https://www.freshworks.com/company/careers/"
+    ],
+    [
+      "BMC Software",
+      "Product & software",
+      "https://www.bmc.com/careers/careers.html?vu=careers"
+    ],
+    [
+      "Amdocs",
+      "Product & software",
+      "https://jobs.amdocs.com/careers?domain=amdocs.com&location=India-+Pune+%28Amdocs+Site%29&pid=563430995090822&sort_by=relevance&triggerGoButton=false"
+    ],
+    [
+      "ServiceNow",
+      "Product & software",
+      "https://careers.servicenow.com/locations/apj/india"
+    ],
+    [
+      "Avalara",
+      "Product & software",
+      "https://careers.avalara.com/india/jobs"
+    ],
+    [
+      "SAS",
+      "Product & software",
+      "https://www.sas.com/en_in/careers.html"
+    ],
+    [
+      "NiCE",
+      "Product & software",
+      "https://www.nice.com/careers/apply?location=India+-+Pune"
+    ],
+    [
+      "BrowserStack",
+      "Product & software",
+      "https://browserstack.hire.trakstar.com/"
+    ],
+    [
+      "Razorpay",
+      "Startups & scaleups",
+      "https://razorpay.com/careers/"
+    ],
+    [
+      "Groww",
+      "Startups & scaleups",
+      "https://groww.in/careers"
+    ],
+    [
+      "PhonePe",
+      "Startups & scaleups",
+      "https://www.phonepe.com/careers/job-openings/"
+    ],
+    [
+      "CRED",
+      "Startups & scaleups",
+      "https://careers.cred.club/openings"
+    ],
+    [
+      "Swiggy",
+      "Startups & scaleups",
+      "https://careers.swiggy.in/"
+    ],
+    [
+      "Zepto",
+      "Startups & scaleups",
+      "https://www.zepto.com/s/careers"
+    ],
+    [
+      "E42",
+      "Startups & scaleups",
+      "https://e42.ai/careers/"
+    ],
+    [
+      "Darwinbox",
+      "Startups & scaleups",
+      "https://apply.workable.com/dbox/?lng=en"
+    ],
+    [
+      "Yellow.ai",
+      "Startups & scaleups",
+      "https://yellow.ai/career/"
+    ],
+    [
+      "Genpact",
+      "BPO & business services",
+      "https://www.genpact.com/careers?loc=India"
+    ],
+    [
+      "Concentrix",
+      "BPO & business services",
+      "https://jobs.concentrix.com/job-search/?country=India"
+    ],
+    [
+      "Hinduja Global Solutions",
+      "BPO & business services",
+      "https://www.joinhgs.com/in/en"
+    ],
+    [
+      "Google",
+      "Product & software",
+      "https://www.google.com/about/careers/applications/jobs/results/?location=India"
+    ],
+    [
+      "Siemens",
+      "Industrial & enterprise",
+      "https://jobs.sw.siemens.com/locations/ind/jobs/?vs=28"
+    ]
+  ],
+  "auto": [
+    [
+      "Atlan",
+      "Startups & scaleups",
+      "ashby",
+      "atlan"
+    ],
+    [
+      "Bosch Group",
+      "Industrial & enterprise",
+      "smartrecruiters",
+      "BoschGroup"
+    ],
+    [
+      "Databricks",
+      "Product & software",
+      "greenhouse",
+      "databricks"
+    ],
+    [
+      "Druva",
+      "Product & software",
+      "greenhouse",
+      "druva"
+    ],
+    [
+      "HackerRank",
+      "Product & software",
+      "greenhouse",
+      "hackerrank"
+    ],
+    [
+      "HighRadius",
+      "Product & software",
+      "lever",
+      "highradius"
+    ],
+    [
+      "InMobi",
+      "Product & software",
+      "greenhouse",
+      "inmobi"
+    ],
+    [
+      "Meesho",
+      "Startups & scaleups",
+      "greenhouse",
+      "meesho"
+    ],
+    [
+      "Notion",
+      "Product & software",
+      "ashby",
+      "notion"
+    ],
+    [
+      "Palantir",
+      "Product & software",
+      "lever",
+      "palantir"
+    ],
+    [
+      "Paytm",
+      "Startups & scaleups",
+      "lever",
+      "paytm"
+    ],
+    [
+      "Ramp",
+      "Startups & scaleups",
+      "ashby",
+      "ramp"
+    ],
+    [
+      "Sarvam AI",
+      "Startups & scaleups",
+      "ashby",
+      "sarvam"
+    ],
+    [
+      "SpotDraft",
+      "Startups & scaleups",
+      "ashby",
+      "spotdraft"
+    ],
+    [
+      "Stripe",
+      "Product & software",
+      "greenhouse",
+      "stripe"
+    ],
+    [
+      "Tekion",
+      "Product & software",
+      "ashby",
+      "tekion"
+    ],
+    [
+      "Zeta",
+      "Startups & scaleups",
+      "lever",
+      "zeta"
+    ],
+    [
+      "Nagarro",
+      "IT services & consulting",
+      "smartrecruiters",
+      "Nagarro1"
+    ],
+    [
+      "T-Systems ICT India",
+      "IT services & consulting",
+      "smartrecruiters",
+      "T-SystemsICTIndiaPvtLtd1"
+    ],
+    [
+      "Endava",
+      "IT services & consulting",
+      "smartrecruiters",
+      "Endava"
+    ],
+    [
+      "Version 1",
+      "IT services & consulting",
+      "smartrecruiters",
+      "Version1"
+    ],
+    [
+      "Fractal Analytics",
+      "IT services & consulting",
+      "smartrecruiters",
+      "FractalAnalytics"
+    ],
+    [
+      "WNS",
+      "BPO & business services",
+      "smartrecruiters",
+      "WNSGlobalServices144"
+    ],
+    [
+      "Sutherland",
+      "BPO & business services",
+      "smartrecruiters",
+      "Sutherland1"
+    ]
+  ]
+}

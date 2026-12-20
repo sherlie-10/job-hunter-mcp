@@ -20,3 +20,12 @@ test("duplicates recognized by uid, link or title/company/location",()=>{
   assert.ok(same(cleanJob(job),cleanJob({...job,uid:"2",url:"https://jobs.lever.co/example/2"})));
   assert.ok(!same(cleanJob(job),cleanJob({...job,uid:"2",url:"https://jobs.lever.co/example/2",title:"QA Engineer"})));
 });
+
+test("company directory supports combined category, coverage, letter, and name filters",()=>{
+  const {companyMatches}=require("../demo/static/workspace.js");
+  const row={company:"Nagarro",category:"IT services & consulting",coverage:"auto",letter:"N"};
+  assert.ok(companyMatches(row,"nag","IT services & consulting","auto","N"));
+  assert.ok(!companyMatches(row,"nag","Product & software","auto","N"));
+  assert.ok(!companyMatches(row,"","", "manual",""));
+  assert.ok(!companyMatches(row,"","","","A"));
+});
