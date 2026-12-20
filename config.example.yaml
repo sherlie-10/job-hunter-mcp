@@ -41,8 +41,10 @@ search:
   exclude_title_words: ["senior", "sr.", "lead", "staff", "principal", "manager",
                         "director", "head", "vp", "architect", "intern"]   # drop 'intern' if you want internships
   max_years_experience: 2          # skip postings requiring more than this
-  max_age_minutes: 60              # "posted within the last hour"
+  max_age_minutes: 1440            # verified publication in the last 24h; use 4320 for 72h
   locations: ["india", "pune", "mumbai", "bengaluru", "bangalore", "hyderabad", "remote india"]
+  validate_listing_pages: true    # GET top eligible official ATS pages; never submits
+  validation_limit: 30
   min_score: 55                    # 0-100 fit score needed to notify / draft
 
 # Public ATS boards. Tokens are the slug in the company's careers URL, e.g.
@@ -53,6 +55,11 @@ boards:
   lever: [palantir]
   ashby: [notion, ramp]
   smartrecruiters: []  # company identifiers from careers.smartrecruiters.com/<identifier>
+  recruitee: []       # company slug from <company>.recruitee.com
+
+google_discovery:
+  enabled: false      # opt in only; requires SERPER_API_KEY; may incur usage charges
+  results_per_track: 10
 
 gmail:
   create_drafts: false              # saves drafts only; you press Send

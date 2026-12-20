@@ -11,6 +11,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 from . import entry, filters
+from .dedup import unique_jobs, handled_alias
 from .company_discovery import BOARD_HOSTS, identify_board
 from .config import load_config, resolve
 from .fetchers import fetch_all
@@ -33,7 +34,7 @@ def extra_board_keys(urls):
                 boards.setdefault(ats.lower(), []).append(token)
                 break
         else:
-            raise ValueError("Use full board URLs from Greenhouse, Lever, Ashby or SmartRecruiters.")
+            raise ValueError("Use full board URLs from Greenhouse, Lever, Ashby, SmartRecruiters or Recruitee.")
     return boards
 
 
@@ -42,13 +43,12 @@ def rank_jobs(jobs, cfg, *, track=None, now=None):
     matches = []
     settings = cfg["search"]
     entry_mode = settings.get("entry_level", False)
-    unique = {job.uid: job for job in jobs}
-    for job in unique.values():
+    for job in unique_jobs(jobs):
         label = None
         if entry_mode:
             if not entry.eligible_listing(job, cfg, now):
                 continue
-            label = entry.experience_label(job)
+            label = entry.experience_label(job, settings.get("max_years_experience", 1))
             if label is None or (label == "Experience unclear" and not settings.get("include_unclear")):
                 continue
         elif not filters.passes(job, cfg, now):
@@ -63,21 +63,30 @@ def rank_jobs(jobs, cfg, *, track=None, now=None):
         if entry_mode or score["score"] >= settings.get("min_score", 55):
             matches.append((job, {
                 **job.short(), **score, "track": track_name, "cv": cv_track.get("cv_path") if cv_track else None,
-                "experience": label,
+                "experience": label, "freshness": filters.freshness_label(job, now),
             }))
     oldest = datetime.min.replace(tzinfo=timezone.utc)
     return sorted(matches, key=lambda pair: (
-        pair[1]["experience"] != "Experience unclear", pair[1]["score"], pair[0].posted_at or oldest
+        pair[1]["experience"] != "Experience unclear",
+        {"within_24h": 3, "within_72h": 2, "older": 1}.get(pair[1]["freshness"], 0),
+        pair[1]["score"], pair[0].posted_at or oldest
     ), reverse=True)
 
 
 def search(cfg, *, track=None, days=None, discovered=None, entry_level=False,
-           all_india=False, cv_tracks_only=False, include_unclear=False, extra_urls=""):
+           all_india=False, cv_tracks_only=False, include_unclear=False, extra_urls="",
+           hours=None, fallback_72h=False):
     cfg = {**cfg, "search": {**cfg["search"]}}
     if track and track not in {item["name"] for item in get_tracks(cfg)}:
         raise ValueError(f"Unknown track: {track}")
-    if days is not None:
+    if hours is not None:
+        if hours not in (24, 72) or days is not None:
+            raise ValueError("Choose hours=24 or 72, or days, not both.")
+        cfg["search"]["max_age_minutes"] = hours * 60
+    elif days is not None:
         cfg["search"]["max_age_minutes"] = days * 1440
+    elif fallback_72h:
+        cfg["search"]["max_age_minutes"] = 1440
     if discovered or (entry_level and discovered is not None):
         cfg["use_discovered_boards"] = discovered
     if entry_level:
@@ -88,6 +97,8 @@ def search(cfg, *, track=None, days=None, discovered=None, entry_level=False,
         for source, tokens in extra_board_keys(extra_urls).items():
             boards.setdefault(source, []).extend(tokens)
         cfg["boards"] = boards
+    if track:
+        cfg["search"]["requested_track"] = track
     errors = []
     jobs = fetch_all(cfg, errors, workers=6 if cfg.get("use_discovered_boards") is True else 1)
     matches = rank_jobs(jobs, cfg, track=track)
@@ -95,10 +106,15 @@ def search(cfg, *, track=None, days=None, discovered=None, entry_level=False,
     if db.is_file():
         uri = f"{db.as_uri()}?mode=ro"
         with closing(sqlite3.connect(uri, uri=True)) as connection:
-            handled = {uid for (uid,) in connection.execute(
-                "SELECT uid FROM jobs WHERE status IN ('applied', 'interview', 'offer', 'rejected')"
-            )}
-        matches = [pair for pair in matches if pair[0].uid not in handled]
+            handled = list(connection.execute(
+                "SELECT uid, url FROM jobs WHERE status IN ('applied', 'interview', 'offer', 'rejected')"
+            ))
+        matches = [pair for pair in matches if not handled_alias(pair[0], handled)]
+    if not matches and fallback_72h and cfg["search"]["max_age_minutes"] == 1440:
+        count, widened, later_errors = search(
+            cfg, track=track, hours=72, discovered=discovered, entry_level=entry_level,
+            all_india=all_india, cv_tracks_only=cv_tracks_only, include_unclear=include_unclear)
+        return count, widened, list(dict.fromkeys(errors + later_errors))
     return len(jobs), matches, errors
 
 
@@ -126,8 +142,8 @@ def render_report(rows, *, fetched, total, errors):
         cards.append(f"""<article>
   <h2>{escape(row['title'])}</h2>
   <p>{escape(row['company'])} · {escape(row['location'])}</p>
-  <p><strong>{row['score']}/100</strong> · {escape(row['track'])}
-  · {escape(row['posted_at'][:10])}</p>
+  <p><strong>{row['score']}/100</strong> · {escape(row['track'] or "Unclassified")}
+  · {escape((row['posted_at'] or "Unknown")[:10])}</p>
   <p>CV: {escape(cv)}<br>Matched skills: {escape(match)}<br>Skills to review: {escape(gaps)}</p>
   <p>{_application_link(row['url'])}</p>
   <small>Job ID <code>{escape(row['uid'])}</code></small>
@@ -176,7 +192,11 @@ def main():
     modes = parser.add_subparsers(dest="mode", required=True)
     shortlist = modes.add_parser("shortlist", help="rank public postings for manual application")
     shortlist.add_argument("--discovered", action="store_true", help="include directory boards")
-    shortlist.add_argument("--days", type=_positive_int)
+    window = shortlist.add_mutually_exclusive_group()
+    window.add_argument("--days", type=_positive_int)
+    window.add_argument("--hours", type=int, choices=[24, 72])
+    shortlist.add_argument("--fallback-72h", action="store_true")
+    shortlist.add_argument("--entry-level", action="store_true")
     shortlist.add_argument("--track")
     shortlist.add_argument("--limit", type=_positive_int, default=40)
     shortlist.add_argument("--html", type=Path, help="write a browser-ready shortlist")
@@ -197,7 +217,9 @@ def main():
         if output and (output.suffix.lower() != ".html" or output.exists()):
             parser.error("choose a new .html file for the report")
         try:
-            fetched, matches, errors = search(cfg, track=args.track, days=args.days, discovered=True if args.discovered else None)
+            fetched, matches, errors = search(cfg, track=args.track, days=args.days, hours=args.hours, fallback_72h=args.fallback_72h,
+                                              entry_level=args.entry_level, cv_tracks_only=True,
+                                              discovered=True if args.discovered else None)
         except ValueError as exc:
             parser.error(str(exc))
         visible = matches[:args.limit]

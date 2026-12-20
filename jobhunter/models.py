@@ -13,6 +13,8 @@ class Job:
     location: str = ""
     posted_at: datetime | None = None   # timezone-aware UTC when known
     description: str = ""
+    timestamp_kind: str = "published"
+    listing_status: str = "unknown"
 
     @property
     def uid(self) -> str:
@@ -23,4 +25,6 @@ class Job:
             "uid": self.uid, "company": self.company, "title": self.title,
             "location": self.location, "url": self.url,
             "posted_at": self.posted_at.isoformat() if self.posted_at else None,
+            "timestamp_kind": self.timestamp_kind if self.posted_at else "unknown",
+            "listing_status": self.listing_status,
         }

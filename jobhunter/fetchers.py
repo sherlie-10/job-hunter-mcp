@@ -27,7 +27,7 @@ def _iso(s: str | None) -> datetime | None:
     try:
         dt = datetime.fromisoformat(s.replace("Z", "+00:00"))
         return dt if dt.tzinfo else dt.replace(tzinfo=timezone.utc)
-    except ValueError:
+    except (ValueError, TypeError, AttributeError):
         return None
 
 
@@ -40,6 +40,8 @@ def parse_greenhouse(data: dict, company: str) -> list[Job]:
             location=(j.get("location") or {}).get("name", ""),
             # first_published is the true post time when present; updated_at is a fallback
             posted_at=_iso(j.get("first_published") or j.get("updated_at")),
+            timestamp_kind="published" if j.get("first_published") else "updated",
+            listing_status="listed_by_ats",
             description=html_to_text(j.get("content")),
         ))
     return out
@@ -57,7 +59,7 @@ def parse_lever(data: list, company: str) -> list[Job]:
         out.append(Job(
             source="lever", company=company, job_id=j["id"], title=j.get("text", ""),
             url=j.get("hostedUrl", ""), location=(j.get("categories") or {}).get("location", "") or "",
-            posted_at=posted, description=desc.strip(),
+            posted_at=posted, description=desc.strip(), listing_status="listed_by_ats",
         ))
     return out
 
@@ -70,7 +72,7 @@ def parse_ashby(data: dict, company: str) -> list[Job]:
         out.append(Job(
             source="ashby", company=company, job_id=j["id"], title=j.get("title", ""),
             url=j.get("jobUrl") or j.get("applyUrl", ""), location=j.get("location", "") or "",
-            posted_at=_iso(j.get("publishedAt")),
+            posted_at=_iso(j.get("publishedAt")), listing_status="listed_by_ats",
             description=j.get("descriptionPlain") or html_to_text(j.get("descriptionHtml")),
         ))
     return out
@@ -97,20 +99,33 @@ def parse_smartrecruiters(data: dict, company: str) -> list[Job]:
             job_id=str(j.get("id") or j.get("uuid") or ""),
             title=j.get("name") or j.get("title") or "",
             url=j.get("applyUrl") or j.get("jobAdUrl") or
-                f"https://careers.smartrecruiters.com/{company}",
-            location=location, posted_at=posted, description=desc,
+                f"https://jobs.smartrecruiters.com/{company}/{j.get('id') or j.get('uuid')}",
+            location=location, posted_at=posted, description=desc, listing_status="listed_by_ats",
         ))
     return out
 
 
+def parse_recruitee(data: dict, company: str) -> list[Job]:
+    return [
+        Job("recruitee", company, str(j["id"]), j.get("title", ""),
+            j.get("careers_url") or f"https://{company}.recruitee.com/o/{j.get('slug', '')}",
+            ", ".join(str(j[k]) for k in ("city", "state_name", "country") if j.get(k)),
+            _iso(j.get("published_at")), html_to_text(j.get("description")) + "\n" +
+            html_to_text(j.get("requirements")), listing_status="listed_by_ats")
+        for j in data.get("offers", []) if j.get("id") and j.get("slug")
+        and j.get("status", "published") == "published"
+    ]
+
+
 URLS = {
+    "recruitee": "https://{t}.recruitee.com/api/offers/",
     "greenhouse": "https://boards-api.greenhouse.io/v1/boards/{t}/jobs?content=true",
     "lever": "https://api.lever.co/v0/postings/{t}?mode=json",
     "ashby": "https://api.ashbyhq.com/posting-api/job-board/{t}",
     "smartrecruiters": "https://api.smartrecruiters.com/v1/companies/{t}/postings",
 }
 PARSERS = {"greenhouse": parse_greenhouse, "lever": parse_lever, "ashby": parse_ashby,
-           "smartrecruiters": parse_smartrecruiters}
+           "smartrecruiters": parse_smartrecruiters, "recruitee": parse_recruitee}
 
 
 def _worth_detail(entry: dict, company: str, cfg: dict) -> bool:
@@ -203,4 +218,36 @@ def fetch_all(cfg: dict, errors: list[str] | None = None, *, workers: int = 1) -
                 collect(pool.map(fetch_one, unique_boards))
         else:
             collect(map(fetch_one, unique_boards))
-    return jobs
+        from .discovery import discover, listing_status
+        from .filters import passes
+        from .dedup import unique_jobs
+        from .scorer import keyword_score
+        from .tracks import classify
+        settings = cfg.get("search", {})
+        def candidate(job):
+            if not settings:
+                return False
+            if settings.get("requested_track") and (classify(job, cfg) or {}).get("name") != settings["requested_track"]:
+                return False
+            if settings.get("entry_level"):
+                from .entry import eligible_listing, experience_label
+                label = experience_label(job, settings.get("max_years_experience", 1))
+                return (eligible_listing(job, cfg) and label is not None
+                        and (label != "Experience unclear" or settings.get("include_unclear"))
+                        and (not settings.get("cv_tracks_only") or classify(job, cfg)))
+            return (passes(job, cfg) and keyword_score(job, cfg, classify(job, cfg))["score"]
+                    >= settings.get("min_score", 55))
+
+        if settings.get("validate_listing_pages"):
+            # Bound extra requests; current feed membership remains evidence for unchecked jobs.
+            eligible = sorted((j for j in jobs if candidate(j)),
+                              key=lambda j: j.posted_at or datetime.min.replace(tzinfo=timezone.utc),
+                              reverse=True)
+            for job in eligible[:max(0, int(settings.get("validation_limit", 30)))]:
+                status = listing_status(c, job.url)
+                if status != "unknown":
+                    job.listing_status = status
+            jobs = [j for j in jobs if j.listing_status != "closed"]
+        if cfg.get("google_discovery", {}).get("enabled") and not any(candidate(j) for j in jobs):
+            jobs.extend(discover(c, cfg, errors if errors is not None else []))
+    return list(unique_jobs(jobs))

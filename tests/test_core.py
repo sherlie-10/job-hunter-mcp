@@ -24,7 +24,7 @@ def job(title="AI Engineer", mins_ago=20, loc="Pune, India", desc="Python LLM RA
 
 def test_fresh_and_stale():
     assert filters.passes(job(mins_ago=20), CFG, NOW)
-    assert not filters.passes(job(mins_ago=300), CFG, NOW)
+    assert not filters.passes(job(mins_ago=1441), CFG, NOW)
 
 
 def test_senior_and_experience_rejected():
