@@ -34,11 +34,13 @@ BOARDS = {
     "ashby": ["notion", "ramp", "sarvam", "atlan", "spotdraft", "tekion"],
     "smartrecruiters": ["BoschGroup"],
 }
+WINDOWS = {24: "Last 24 hours", 72: "Last 3 days (72 hours)", 120: "Last 5 days",
+           168: "Last 7 days (1 week)", 336: "Last 14 days (2 weeks)"}
 CONFIG = {
     "tracks": [{"name": key, "titles": value[1], "skills": value[2]} for key, value in TRACKS.items()],
     "boards": BOARDS,
     "search": {"entry_level": True, "all_india": True, "cv_tracks_only": True,
-               "include_unclear": True, "max_years_experience": 2, "max_age_minutes": 4320,
+               "include_unclear": True, "max_years_experience": 2, "max_age_minutes": max(WINDOWS) * 60,
                "validate_listing_pages": False},
     "google_discovery": {"enabled": False},
     "gmail": {"create_drafts": False},
@@ -110,6 +112,7 @@ def shortlist(jobs, hours, track, location, include_unclear, now):
         rows.append({"title": job.title, "company": job.company, "location": job.location,
                      "track": TRACKS[row["track"]][0], "score": row["score"], "matched": row["matched"],
                      "experience": row["experience"], "freshness": row["freshness"],
+                     "age_days": max(0, (now - job.posted_at).days),
                      "posted": job.posted_at.strftime("%d %b %Y, %H:%M UTC"),
                      "source": job.source, "status": job.listing_status,
                      "url": job.url if ats_source(job.url) else None})
@@ -136,7 +139,9 @@ def create_app(feed=None):
 
     @app.get("/")
     def home():
-        hours = 72 if request.args.get("hours") == "72" else 24
+        hours = request.args.get("hours", default=24, type=int)
+        if hours not in WINDOWS:
+            hours = 24
         track = request.args.get("track", "all")
         if track not in TRACKS:
             track = "all"
@@ -160,7 +165,8 @@ def create_app(feed=None):
                                checked=checked, loading=loading, hours=hours, track=track,
                                loc=loc, include=include, sample=sample, tracks=TRACKS,
                                locations=LOCATIONS, board_count=sum(len(v) for v in BOARDS.values()),
-                               google_link=link)
+                               google_link=link, windows=WINDOWS,
+                               wider_hours=next((value for value in WINDOWS if value > hours), None))
     return app
 
 

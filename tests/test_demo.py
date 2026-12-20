@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from demo.app import create_app, samples, shortlist, Feed, CONFIG
 from jobhunter.models import Job
 
@@ -78,3 +78,27 @@ def test_feed_errors_are_sanitized_and_no_secret_exposed():
     feed.refresh()
     jobs, errors, checked, running = feed.snapshot(refresh=False)
     assert not jobs and errors > 0 and checked and not running
+
+def test_extended_windows_and_google_link():
+    from urllib.parse import parse_qs, urlsplit
+    from jobhunter.discovery import google_url
+    now = datetime.now(timezone.utc)
+    jobs = [Job("lever", "Example", str(days), f"Junior AI Engineer {days}", 
+                f"https://jobs.lever.co/example/{days}", "Pune, India",
+                now - timedelta(days=days, minutes=1), "Python, 1 year experience.")
+            for days in (2, 4, 6, 10, 15)]
+    class OlderFeed:
+        def snapshot(self):
+            return jobs, 0, now, False
+    client = create_app(OlderFeed()).test_client()
+    for hours, count in ((24, 0), (72, 1), (120, 2), (168, 3), (336, 4)):
+        result = client.get(f"/?hours={hours}&track=ai_engineer")
+        assert result.status_code == 200
+        assert f'value="{hours}" selected'.encode() in result.data
+        assert len(shortlist(jobs, hours, "ai_engineer", "india", False, now)) == count
+        assert result.data.count(b'<article class="job">') == count
+        expected = "qdr:d" if hours == 24 else f"qdr:d{hours // 24}"
+        assert parse_qs(urlsplit(google_url(["AI Engineer"], ["India"], hours)).query)["tbs"] == [expected]
+    assert b"10 days ago" in result.data
+    assert b"Junior AI Engineer 15" not in result.data
+    assert CONFIG["search"]["max_age_minutes"] == 336 * 60

@@ -17,7 +17,7 @@
 <form method="get" action="/">
 <input type="hidden" name="mode" value="{{ 'sample' if sample else 'live' }}">
 <div class="filters">
-<label>Posted within<select name="hours"><option value="24" {% if hours == 24 %}selected{% endif %}>Last 24 hours</option><option value="72" {% if hours == 72 %}selected{% endif %}>Last 72 hours</option></select></label>
+<label>Posted within<select name="hours">{% for value, label in windows.items() %}<option value="{{ value }}" {% if hours == value %}selected{% endif %}>{{ label }}</option>{% endfor %}</select></label>
 <label>Role category<select name="track"><option value="all">All categories</option>{% for key, value in tracks.items() %}<option value="{{ key }}" {% if track == key %}selected{% endif %}>{{ value[0] }}</option>{% endfor %}</select></label>
 <label>Location<select name="location">{% for key, value in locations.items() %}<option value="{{ key }}" {% if loc == key %}selected{% endif %}>{{ value[0] }}</option>{% endfor %}</select></label>
 <button type="submit">Search roles →</button>
@@ -30,12 +30,12 @@
 </section>
 <div class="results-head"><h2>{{ 'Sample' if sample else 'Live' }} opportunities <span>{{ rows|length }}</span></h2><a class="mode" href="{{ google_link }}" target="_blank" rel="noopener noreferrer">Search more ATS sites on Google ↗</a></div>
 {% if rows %}<section class="jobs">{% for row in rows %}<article class="job">
-<div class="job-top"><span class="tag">{{ row.track }}</span><span class="fresh">{{ 'Last 24h' if row.freshness == 'within_24h' else 'Last 72h' }}</span></div>
+<div class="job-top"><span class="tag">{{ row.track }}</span><span class="fresh">{% if row.freshness == 'within_24h' %}Last 24h{% elif row.freshness == 'within_72h' %}Last 3 days{% else %}{{ row.age_days }} days ago{% endif %}</span></div>
 <h3>{{ row.title }}</h3><p class="company">{{ row.company }} · {{ row.location }}</p>
 <div class="match"><strong>{{ row.score }}<small>/100</small></strong><div><b>Example skill fit</b><p>{{ row.experience }}</p></div></div>
 <div class="skills">{% for skill in row.matched[:5] %}<span>{{ skill }}</span>{% endfor %}</div>
 <div class="job-foot"><span>{{ row.posted }}<br>{{ row.source }} · {{ 'Sample' if sample else 'ATS feed listing' }}</span>{% if row.url and not sample %}<a href="{{ row.url }}" target="_blank" rel="noopener noreferrer">View role ↗</a>{% else %}<span>No application link</span>{% endif %}</div>
 </article>{% endfor %}</section>
-{% else %}<section class="empty"><h3>{% if loading %}Checking for fresh jobs…{% else %}No matching roles in this snapshot{% endif %}</h3><p>Try the 72-hour window, a wider location or the Google ATS search. We never substitute older jobs for fresh postings.</p><a href="{{ url_for('home', hours=72, track=track, location=loc, mode='sample' if sample else 'live', unclear='1' if include else '0') }}">Try last 72 hours →</a></section>{% endif %}
+{% else %}<section class="empty"><h3>{% if loading %}Checking for fresh jobs…{% else %}No matching roles in this snapshot{% endif %}</h3><p>Try a wider date range, location or the Google ATS search. We never show jobs beyond your selected date range.</p>{% if wider_hours %}<a href="{{ url_for('home', hours=wider_hours, track=track, location=loc, mode='sample' if sample else 'live', unclear='1' if include else '0') }}">Try {{ windows[wider_hours]|lower }} →</a>{% endif %}</section>{% endif %}
 </main><footer><b>Job Hunter.</b><p>Read-only portfolio demo. No CV uploads, accounts, email sending or applications. Posting dates and listing availability are best-effort; example scores are not hiring probabilities.</p></footer>
 </body></html>

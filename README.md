@@ -230,7 +230,7 @@ gunicorn --workers 1 --threads 4 --bind 0.0.0.0:8000 demo.app:app
 
 Open http://localhost:8000. The live feed begins refreshing on the first page
 request and caches results in memory for 15 minutes; reload after the initial
-refresh. The 24/72-hour filters use actual publication timestamps, not update
+refresh. The 24-hour, 3-day, 5-day, 7-day and 14-day filters use actual publication timestamps, not update
 dates. Partial board errors are displayed. Sample mode is explicitly fictional
 and never provides application links. The example keyword score is not a
 personal CV score or a probability of hiring.
