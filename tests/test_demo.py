@@ -91,7 +91,7 @@ def test_extended_windows_and_google_link():
         def snapshot(self):
             return jobs, 0, now, False
     client = create_app(OlderFeed()).test_client()
-    for hours, count in ((24, 0), (72, 1), (120, 2), (168, 3), (336, 4)):
+    for hours, count in ((24, 0), (72, 1), (120, 2), (168, 3), (336, 4), (720, 5)):
         result = client.get(f"/?hours={hours}&track=ai_engineer")
         assert result.status_code == 200
         assert f'value="{hours}" selected'.encode() in result.data
@@ -100,8 +100,9 @@ def test_extended_windows_and_google_link():
         expected = "qdr:d" if hours == 24 else f"qdr:d{hours // 24}"
         assert parse_qs(urlsplit(google_url(["AI Engineer"], ["India"], hours)).query)["tbs"] == [expected]
     assert b"10 days ago" in result.data
-    assert b"Junior AI Engineer 15" not in result.data
-    assert CONFIG["search"]["max_age_minutes"] == 336 * 60
+    assert b"Junior AI Engineer 15" not in client.get("/?hours=336&track=ai_engineer").data
+    assert b"Junior AI Engineer 15" in result.data
+    assert CONFIG["search"]["max_age_minutes"] == 720 * 60
 
 
 def test_workspace_is_client_only_and_public_demo_unchanged():
@@ -121,3 +122,33 @@ def test_workspace_is_client_only_and_public_demo_unchanged():
     assert b"data-job=" not in public.data and b"workspace.js" not in public.data
     assert b"My workspace" in public.data
     assert b'/workspace?' in result.data
+
+
+def test_optional_undated_listings_are_not_misrepresented_as_fresh():
+    now = datetime.now(timezone.utc)
+    jobs = [
+        Job("greenhouse", "Example", "1", "Applied Scientist", "https://job-boards.greenhouse.io/example/jobs/1", "Pune, India", now, "Python, 1 year experience", timestamp_kind="updated"),
+        Job("lever", "Example", "2", "AI/ML Engineer", "https://jobs.lever.co/example/2", "Pune, India", None, "Python, 1 year experience"),
+        Job("ashby", "Example", "3", "Machine Learning Engineer", "https://jobs.ashbyhq.com/example/3", "Pune, India", now-timedelta(days=25), "Python, 1 year experience"),
+    ]
+    assert not shortlist(jobs, 336, "ai_engineer", "india", True, now)
+    rows = shortlist(jobs, 336, "ai_engineer", "india", True, now, include_undated=True)
+    assert len(rows)==2 and all(x["freshness"]=="unknown" and x["posted"]=="Publication date unverified" for x in rows)
+    rows = shortlist(jobs, 720, "ai_engineer", "india", True, now, include_undated=True)
+    assert len(rows)==3 and rows[0]["freshness"]!="unknown"
+
+def test_batched_feed_publishes_candidates_and_counts():
+    now = datetime.now(timezone.utc)
+    calls=[]
+    def fetch(cfg, errors, workers):
+        size=sum(map(len,cfg["boards"].values()))
+        calls.append(size)
+        return [Job("lever","Example",str(len(calls)),"AI Engineer","https://jobs.lever.co/example/"+str(len(calls)),"Pune, India",now,"Python, 1 year experience"),
+                Job("lever","Example","x"+str(len(calls)),"AI Engineer","","London, UK",now,"Python, 1 year experience")]
+    feed=Feed(fetch)
+    feed.refresh()
+    jobs, errors, checked, running=feed.snapshot(refresh=False)
+    scanned,fetched=feed.progress()
+    assert len(calls)>1 and max(calls)<=16
+    assert scanned==sum(calls) and fetched==2*len(calls)
+    assert len(jobs)==len(calls) and not errors and checked and not running

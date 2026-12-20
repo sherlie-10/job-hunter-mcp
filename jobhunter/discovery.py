@@ -46,8 +46,8 @@ def google_query(titles, locations):
 
 
 def google_url(titles, locations, hours=24):
-    if hours not in (24, 72, 120, 168, 336):
-        raise ValueError("hours must be 24, 72, 120, 168 or 336")
+    if hours not in (24, 72, 120, 168, 336, 720):
+        raise ValueError("hours must be 24, 72, 120, 168, 336 or 720")
     return "https://www.google.com/search?" + urlencode({
         "q": google_query(titles, locations), "tbs": "qdr:d" if hours == 24 else f"qdr:d{hours // 24}"})
 

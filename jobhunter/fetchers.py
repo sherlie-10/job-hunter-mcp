@@ -145,7 +145,13 @@ def fetch_board(client: httpx.Client, source: str, token: str, cfg: dict | None 
     if source == "smartrecruiters":
         jobs: list[Job] = []
         offset, limit = 0, 100
+        pages, detail_requests = 0, 0
+        settings = (cfg or {}).get("search", {})
+        max_pages, max_details = settings.get("max_pages_per_board"), settings.get("max_detail_requests_per_board")
         while True:
+            if max_pages is not None and pages >= max_pages:
+                break
+            pages += 1
             r = client.get(URLS[source].format(t=token),
                            params={"limit": limit, "offset": offset, "destination": "PUBLIC"})
             r.raise_for_status()
@@ -156,7 +162,8 @@ def fetch_board(client: httpx.Client, source: str, token: str, cfg: dict | None 
                 if cfg is not None and not _worth_detail(entry, token, cfg):
                     continue
                 ref = entry.get("ref")
-                if isinstance(ref, str) and ref.startswith("https://api.smartrecruiters.com/v1/"):
+                if isinstance(ref, str) and ref.startswith("https://api.smartrecruiters.com/v1/") and (max_details is None or detail_requests < max_details):
+                    detail_requests += 1
                     try:
                         detail_response = client.get(ref, follow_redirects=False)
                         detail_response.raise_for_status()

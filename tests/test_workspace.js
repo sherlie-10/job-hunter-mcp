@@ -29,3 +29,11 @@ test("company directory supports combined category, coverage, letter, and name f
   assert.ok(!companyMatches(row,"","", "manual",""));
   assert.ok(!companyMatches(row,"","","","A"));
 });
+
+test("directory city filter does not assume unknown locations",()=>{
+  const {companyMatches}=require("../demo/static/workspace.js");
+  const row={company:"Example",category:"Other",coverage:"manual",letter:"E",cities:"Pune, Mumbai"};
+  assert.ok(companyMatches(row,"","","","","Pune"));
+  assert.ok(!companyMatches(row,"","","","","Delhi"));
+  assert.ok(!companyMatches({...row,cities:""},"","","","","Pune"));
+});

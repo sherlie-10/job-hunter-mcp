@@ -300,3 +300,25 @@ location and time range. A listed employer does not mean it has active vacancies
 Manual portals are not scraped in the hosted demo. Seven additional
 SmartRecruiters board endpoints were checked for API connectivity before adding;
 current job availability and parsing remain best-effort.
+
+### Larger India employer catalog and search coverage
+
+The hosted workspace merges the curated catalog with the public factual career
+portal snapshot from [Chayan](https://getchayan.com/career-pages-of-companies-in-india/)
+(retrieved 20 December 2026, source reports last updated 23 November 2026).
+It contains 672 distinct employer entries after name/known-alias merging, and
+320 configured board identifiers across four compatible ATS providers.
+Imported categories remain unclassified rather than being guessed. Imported
+city metadata is directory information, not current vacancy location evidence.
+
+The automatic feed checks the allowlisted board identifiers in batches of 16 and
+publishes partial results as batches complete. It retains plausible early-career
+India roles instead of caching all global descriptions. SmartRecruiters page
+and detail requests have a per-board bound for free-hosting reliability; other
+portals remain manual. Connectivity, completeness and vacancies are best-effort.
+
+The 30-day filter remains based on known publication dates. In the owner
+workspace, optional listed roles with unverified publication dates appear with an
+explicit label; they are not counted as confirmed fresh. The public demo defaults
+to strict dates. Expanded AI/ML adjacent title matching is deterministic and
+entry-level requirements still apply.

@@ -12,12 +12,15 @@ from jobhunter.fetchers import fetch_all
 from jobhunter.models import Job
 from jobhunter.emailfind import extract_apply_email
 from jobhunter.search import rank_jobs
+from jobhunter.entry import eligible_listing, experience_label
+from jobhunter.tracks import classify
+from jobhunter.dedup import unique_jobs
 from demo.auth import install_auth
 from demo.evaluation import evaluate
 from demo.company_directory import configured_boards, company_directory
 
 TRACKS = {
-    "ai_engineer": ("AI Engineering", ["ai engineer", "genai", "generative ai", "llm engineer", "machine learning engineer", "ml engineer", "ai developer", "ai solutions", "prompt engineer", "nlp engineer"], ["python", "llm", "rag", "langchain", "sql", "vector database", "api", "machine learning"]),
+    "ai_engineer": ("AI Engineering", ["ai engineer", "genai", "generative ai", "llm engineer", "machine learning engineer", "ml engineer", "ai developer", "ai solutions", "prompt engineer", "nlp engineer", "applied scientist", "data scientist", "AI/ML", "AI ML", "artificial intelligence", "machine learning", "AI software", "AI specialist", "AI consultant", "agentic ai", "LLM developer", "AI research engineer", "computer vision engineer", "MLOps engineer", "deep learning", "AI application", "AI associate", "AI/ ML", "AI & ML", "AI and ML"], ["python", "llm", "rag", "langchain", "sql", "vector database", "api", "machine learning"]),
     "ai_test_engineer": ("QA & AI Evaluation", ["ai qa", "ai test", "ai evaluation", "llm evaluation", "qa engineer", "quality engineer", "test engineer", "sdet", "quality assurance", "test automation"], ["python", "sql", "api testing", "postman", "test automation", "regression testing", "llm evaluation", "test cases"]),
     "operations": ("Operations", ["operations associate", "operations analyst", "operations specialist", "operations executive", "process associate", "process executive", "claims", "business operations", "operations coordinator", "customer operations"], ["excel", "operations", "claims", "reporting", "compliance", "documentation", "process", "quality"]),
 }
@@ -34,13 +37,14 @@ LOCATIONS = {
 # Fixed, public boards only. No caller-supplied URLs or tokens.
 BOARDS = configured_boards()
 WINDOWS = {24: "Last 24 hours", 72: "Last 3 days (72 hours)", 120: "Last 5 days",
-           168: "Last 7 days (1 week)", 336: "Last 14 days (2 weeks)"}
+           168: "Last 7 days (1 week)", 336: "Last 14 days (2 weeks)", 720: "Last 30 days"}
 CONFIG = {
     "tracks": [{"name": key, "titles": value[1], "skills": value[2]} for key, value in TRACKS.items()],
     "boards": BOARDS,
     "search": {"entry_level": True, "all_india": True, "cv_tracks_only": True,
                "include_unclear": True, "max_years_experience": 2, "max_age_minutes": max(WINDOWS) * 60,
-               "validate_listing_pages": True, "validation_limit": 8},
+               "validate_listing_pages": True, "validation_limit": 2, "include_unknown_dates": True,
+               "max_pages_per_board": 4, "max_detail_requests_per_board": 12},
     "google_discovery": {"enabled": False},
     "gmail": {"create_drafts": False},
     "llm": {"use_for_scoring": False},
@@ -58,6 +62,12 @@ class Feed:
         self.checked = None
         self.last_attempt = None
         self.running = False
+        self.scanned = 0
+        self.fetched_count = 0
+
+    def progress(self):
+        with self.lock:
+            return self.scanned, self.fetched_count
 
     def snapshot(self, refresh=True):
         with self.lock:
@@ -68,21 +78,45 @@ class Feed:
             return list(self.jobs), self.errors, self.checked, self.running
 
     def refresh(self):
-        errors = []
+        # Fetch in finite chunks; continually publish partial results instead of waiting for
+        # hundreds of boards. Retain only India/early-career candidates for memory safety.
+        # Round-robin sources so first results include Lever/Ashby/SmartRecruiters, not just Greenhouse.
+        groups = [list((source, token) for token in tokens) for source, tokens in BOARDS.items()]
+        pairs = [group[i] for i in range(max(map(len, groups), default=0)) for group in groups if i < len(group)]
+        collected, errors, fetched = [], 0, 0
+        with self.lock:
+            self.scanned = 0
         try:
-            jobs = self.fetcher(copy.deepcopy(CONFIG), errors, workers=6)
-            with self.lock:
-                self.jobs = jobs
-                self.errors = len(errors)
-                self.checked = datetime.now(timezone.utc)
-        except Exception:
-            with self.lock:
-                self.errors = sum(len(v) for v in BOARDS.values())
-                self.jobs = []
-                self.checked = datetime.now(timezone.utc)
+            for start in range(0, len(pairs), 16):
+                chunk = pairs[start:start+16]
+                cfg = copy.deepcopy(CONFIG)
+                cfg["boards"] = {}
+                for source, token in chunk:
+                    cfg["boards"].setdefault(source, []).append(token)
+                failures = []
+                try:
+                    batch = self.fetcher(cfg, failures, workers=6)
+                except Exception:
+                    batch, failures = [], ["failed"] * len(chunk)
+                fetched += len(batch)
+                errors += len(failures)
+                now = datetime.now(timezone.utc)
+                for job in batch:
+                    if (eligible_listing(job, CONFIG, now) and classify(job, CONFIG)
+                            and experience_label(job, 2) is not None):
+                        job.description = job.description[:16000]
+                        collected.append(job)
+                collected = list(unique_jobs(collected))
+                with self.lock:
+                    self.jobs = list(collected)
+                    self.errors = errors
+                    self.scanned = start + len(chunk)
+                    self.fetched_count = fetched
+                    self.checked = now
         finally:
             with self.lock:
                 self.running = False
+                self.checked = datetime.now(timezone.utc)
 
 
 def samples(now):
@@ -97,22 +131,23 @@ def samples(now):
     ]
 
 
-def shortlist(jobs, hours, track, location, include_unclear, now, workspace=False):
+def shortlist(jobs, hours, track, location, include_unclear, now, workspace=False, include_undated=False):
     cfg = copy.deepcopy(CONFIG)
-    cfg["search"].update(max_age_minutes=hours * 60, include_unclear=include_unclear)
+    cfg["search"].update(max_age_minutes=hours * 60, include_unclear=include_unclear, include_unknown_dates=include_undated)
     if location != "india":
         cfg["search"].update(all_india=False, locations=LOCATIONS[location][1])
     if location == "remote":
         jobs = [j for j in jobs if "remote" in j.location.lower()]
     ranked = rank_jobs(jobs, cfg, track=None if track == "all" else track, now=now)
+    ranked.sort(key=lambda pair: pair[1]["freshness"] == "unknown")
     # Only fields safe to show to the public. No descriptions, emails, CV paths, or DB records.
     rows = []
-    for job, row in ranked[:100]:
+    for job, row in ranked[:250]:
         rows.append({"title": job.title, "company": job.company, "location": job.location,
                      "track": TRACKS[row["track"]][0], "score": row["score"], "matched": row["matched"],
                      "experience": row["experience"], "freshness": row["freshness"],
-                     "age_days": max(0, (now - job.posted_at).days),
-                     "posted": job.posted_at.strftime("%d %b %Y, %H:%M UTC"),
+                     "age_days": max(0, (now - job.posted_at).days) if job.posted_at else None,
+                     "posted": job.posted_at.strftime("%d %b %Y, %H:%M UTC") if row["freshness"] != "unknown" else "Publication date unverified",
                      "source": job.source, "status": job.listing_status,
                      "url": job.url if ats_source(job.url) else None})
         if workspace:
@@ -150,8 +185,9 @@ def create_app(feed=None, auth_settings=None, oauth_client=None):
     @app.get("/api/status")
     def api_status():
         jobs, errors, checked, loading = cache.snapshot(refresh=False) if isinstance(cache, Feed) else cache.snapshot()
-        return jsonify(configured_boards=sum(len(v) for v in BOARDS.values()), sources=len(BOARDS),
-                       fetched=len(jobs), fetch_errors=errors, refreshing=loading,
+        scanned, fetched_count = cache.progress() if isinstance(cache, Feed) else (0, len(jobs))
+        return jsonify(scanned_boards=scanned, fetched_candidates=len(jobs), configured_boards=sum(len(v) for v in BOARDS.values()), sources=len(BOARDS),
+                       fetched=fetched_count, fetch_errors=errors, refreshing=loading,
                        checked_at=checked.isoformat() if checked else None)
 
     @app.get("/")
@@ -169,19 +205,22 @@ def create_app(feed=None, auth_settings=None, oauth_client=None):
         if loc not in LOCATIONS:
             loc = "india"
         include = request.args.get("unclear") == "1"
+        include_undated = request.args.get("undated", "1" if workspace else "0") == "1"
         sample = request.args.get("mode") == "sample"
         now = datetime.now(timezone.utc)
         if sample:
             jobs, errors, checked, loading = samples(now), 0, None, False
         else:
             jobs, errors, checked, loading = cache.snapshot()
-        results = shortlist(jobs, hours, track, loc, include, now, workspace=workspace)
+        scanned, fetched_count = cache.progress() if isinstance(cache, Feed) and not sample else (0, len(jobs))
+        results = shortlist(jobs, hours, track, loc, include, now, workspace=workspace, include_undated=include_undated)
         selected_titles = TRACKS[track][1][:6] if track != "all" else ["AI Engineer", "QA Engineer", "Operations Associate"]
         search_locs = LOCATIONS[loc][1] or ["India"]
         if loc == "remote":
             search_locs = ["remote India"]
         link = google_url(selected_titles, search_locs, hours)
-        return render_template("index.html", rows=results, fetched=len(jobs), errors=errors,
+        return render_template("index.html", rows=results, fetched=fetched_count, errors=errors, scanned=scanned,
+                               include_undated=include_undated, fresh_count=sum(r["freshness"]!="unknown" for r in results),
                                checked=checked, loading=loading, hours=hours, track=track,
                                loc=loc, include=include, sample=sample, tracks=TRACKS,
                                locations=LOCATIONS, board_count=sum(len(v) for v in BOARDS.values()),
