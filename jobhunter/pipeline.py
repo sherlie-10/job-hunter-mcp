@@ -2,6 +2,7 @@
 from __future__ import annotations
 from datetime import datetime
 from . import filters
+from .dedup import unique_jobs
 from .cv import read_cv_text
 from .drafter import draft_email
 from .emailfind import extract_apply_email
@@ -18,8 +19,8 @@ def process_jobs(jobs: list[Job], cfg: dict, store: Store, now: datetime | None 
     search = cfg["search"]
     cv_cache: dict[str, str] = {}
     results = []
-    for job in jobs:
-        if store.seen(job.uid):
+    for job in unique_jobs(jobs):
+        if store.seen_alias(job):
             continue
         fresh_ok = filters.passes(job, cfg, now)
         track = classify(job, cfg) if fresh_ok else None
@@ -35,12 +36,12 @@ def process_jobs(jobs: list[Job], cfg: dict, store: Store, now: datetime | None 
         hr = extract_apply_email(job.description)
         item = {**job.short(), "track": track["name"], "cv": track.get("cv_path"), "score": s["score"],
                 "matched": s.get("matched", []), "gaps": s.get("gaps", []), "reason": s.get("reason", ""),
-                "hr_email": hr, "draft_id": None}
+                "hr_email": hr, "draft_id": None, "freshness": filters.freshness_label(job, now)}
         if s["score"] < search.get("min_score", 55):
             if not dry_run:
                 store.update(job.uid, status="low_fit", score=s["score"])
             continue
-        if hr and cfg.get("gmail", {}).get("create_drafts") and not dry_run:
+        if hr and cfg.get("gmail", {}).get("create_drafts") and not dry_run and job.listing_status != "closed":
             try:
                 from .gmail import create_draft
                 subject, body = draft_email(job, cfg, track, cv_text, s.get("matched"))

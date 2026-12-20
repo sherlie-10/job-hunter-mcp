@@ -32,6 +32,16 @@ class Store:
     def seen(self, uid: str) -> bool:
         return self.db.execute("SELECT 1 FROM jobs WHERE uid=?", (uid,)).fetchone() is not None
 
+    def seen_alias(self, job: Job) -> bool:
+        from .dedup import canonical_url
+        if self.seen(job.uid):
+            return True
+        key = canonical_url(job.url)
+        return bool(key and any(
+            row["uid"].split(":", 1)[0] != job.source and canonical_url(row["url"]) == key
+            for row in self.db.execute("SELECT uid, url FROM jobs WHERE status != 'skipped'")
+        ))
+
     def add(self, job: Job, score: int | None = None, hr_email: str | None = None,
             status: str = "new", draft_id: str | None = None, track: str | None = None) -> bool:
         now = self._now()

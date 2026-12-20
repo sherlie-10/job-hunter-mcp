@@ -27,7 +27,7 @@ def _job(uid: str):
 
 
 @mcp.tool()
-def fetch_new_jobs(max_age_minutes: int = 60, track: str | None = None, limit: int = 25) -> dict:
+def fetch_new_jobs(max_age_minutes: int = 1440, track: str | None = None, limit: int = 25) -> dict:
     """Find fresh jobs from the configured ATS boards, newest first. Each job shows which CV track
     (e.g. ai_engineer, ai_test_engineer, operations) it maps to. Optionally restrict to one track."""
     cfg = {**CFG, "search": {**CFG["search"], "max_age_minutes": max_age_minutes}}
@@ -47,17 +47,30 @@ def fetch_new_jobs(max_age_minutes: int = 60, track: str | None = None, limit: i
 
 @mcp.tool()
 def shortlist_jobs(days: int | None = None, track: str | None = None,
-                   include_discovered: bool = False, limit: int = 25) -> dict:
+                   include_discovered: bool = False, limit: int = 25,
+                   hours: int | None = None, fallback_72h: bool = False,
+                   entry_level: bool = False) -> dict:
     """Rank live public postings by local keyword fit. Returns application links and CV tracks."""
     if limit < 1 or (days is not None and days < 1):
         return {"error": "days and limit must be positive"}
     try:
-        fetched, matches, errors = search(CFG, track=track, days=days, discovered=include_discovered)
+        fetched, matches, errors = search(CFG, track=track, days=days, hours=hours, fallback_72h=fallback_72h,
+                                          entry_level=entry_level, cv_tracks_only=True, discovered=include_discovered)
     except ValueError as exc:
         return {"error": str(exc)}
     CACHE.update({job.uid: job for job, _ in matches[:limit]})
     return {"fetched": fetched, "count": len(matches), "jobs": [row for _, row in matches[:limit]],
             "board_errors": errors}
+
+
+@mcp.tool()
+def google_search_links(hours: int = 24) -> dict:
+    """Generate manual Google ATS search links (no API key or CV sharing required)."""
+    from jobhunter.discovery import google_url
+    if hours not in (24, 72):
+        return {"error": "hours must be 24 or 72"}
+    return {t["name"]: google_url(t.get("titles", [])[:6], CFG["search"].get("locations", []), hours)
+            for t in get_tracks(CFG)}
 
 
 @mcp.tool()

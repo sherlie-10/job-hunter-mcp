@@ -4,7 +4,7 @@ import re
 from . import filters
 
 EARLY_TITLE = re.compile(
-    r"\b(?:entry[ -]level|junior|jr\.?|graduate|new grad|fresher|trainee|apprentice)\b", re.I
+    r"\b(?:entry[ -]level|junior|jr\.?|graduate|new grad|fresher|trainee|apprentice|associate|early career)\b", re.I
 )
 EARLY_DESCRIPTION = re.compile(
     r"\b(?:freshers? (?:welcome|may apply|can apply|are encouraged)|"
@@ -39,11 +39,14 @@ def eligible_listing(job, cfg, now=None):
     return (
         not SENIOR_TITLE.search(job.title)
         and location_matches(job, settings)
-        and (job.posted_at is None or filters.is_fresh(job, settings.get("max_age_minutes", 43200), now))
+        and job.listing_status != "closed"
+        and (filters.is_fresh(job, settings.get("max_age_minutes", 43200), now)
+             or (settings.get("include_unknown_dates", False)
+                 and (job.posted_at is None or job.timestamp_kind != "published")))
     )
 
 
-def experience_label(job):
+def experience_label(job, max_years=1):
     """Return a display label, an unknown marker, or None for excluded postings."""
     description = job.description
     if CAMPUS_ONLY.search(f"{job.title}\n{description}"):
@@ -56,7 +59,7 @@ def experience_label(job):
             minimums.append(float(match["minimum"]))
     if minimums:
         minimum = max(minimums)
-        if minimum > 1:
+        if minimum > max_years:
             return None
         return f"Stated minimum: {minimum:g} year" + ("" if minimum == 1 else "s")
     if EARLY_TITLE.search(job.title) or EARLY_DESCRIPTION.search(description):

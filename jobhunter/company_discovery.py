@@ -12,6 +12,7 @@ SOURCE_URL = "https://getchayan.com/career-pages-of-companies-in-india/"
 DB_PATH = resolve("data/companies.db")
 
 BOARD_HOSTS = {
+    "Recruitee": set(),  # company-specific subdomain
     "Greenhouse": {"boards.greenhouse.io", "job-boards.greenhouse.io"},
     "Lever": {"jobs.lever.co"},
     "Ashby": {"jobs.ashbyhq.com"},
@@ -33,6 +34,9 @@ def identify_board(url, ats):
     host = parsed.netloc.lower()
     parts = [p for p in parsed.path.split("/") if p]
 
+    if ats == "Recruitee":
+        token, separator, suffix = host.partition(".")
+        return token if separator and suffix == "recruitee.com" and not parts and BOARD_IDENTIFIER.fullmatch(token) else None
     if ats in SUPPORTED_ATS:
         token = parsed.path.removeprefix("/").removesuffix("/")
         if host in BOARD_HOSTS[ats] and BOARD_IDENTIFIER.fullmatch(token):

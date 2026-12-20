@@ -161,3 +161,54 @@ companies. It includes direct career links for companies with unsupported
 posting feeds. Directory membership by itself does not establish current hiring.
 **Add company career board URLs** searches additional supported board homepages
 for that run without writing to your settings or the directory.
+
+## Freshness-first upgrade
+
+The example configuration now defaults to **24 hours** (1440 minutes). Existing
+local configs are not overwritten. Set `search.max_age_minutes: 1440` (or
+4320 for 72 hours). Greenhouse's `updated_at` is not proof of publication;
+updated-only or missing dates are excluded from strict time filters. Date-only
+publication values are interpreted at midnight UTC; treat them as day-level
+estimates. Results have a freshness label, timestamp kind and listing status.
+
+```bash
+python -m jobhunter.search shortlist --hours 24 --fallback-72h --entry-level
+python -m jobhunter.search shortlist --hours 72 --track ai_test_engineer
+python -m jobhunter.poll once --dry-run
+```
+
+In MCP use `shortlist_jobs(hours=24, fallback_72h=True, entry_level=True)`
+or `shortlist_jobs(hours=72)`. Widening is optional and occurs only when no
+24-hour matches remain after tracker filtering. Entry mode uses the configured
+maximum required years, labels uncertain experience, and excludes campus-only
+and senior roles. CV scoring, CV selection, Gmail draft-only creation and
+manual application tracking are unchanged. Shortlists use keyword scoring;
+the pipeline and explicit fit tool retain existing optional LLM CV scoring.
+
+**Direct boards:** Greenhouse, Lever, Ashby, SmartRecruiters and Recruitee.
+For Recruitee add company slugs under `boards.recruitee`; the public offers
+endpoint is used, and a missing publication timestamp stays unknown.
+
+**Google fallback:** call `google_search_links(hours=24)` or `hours=72`
+for manual Google searches without credentials. For automated discovery,
+configure a Serper account and set `SERPER_API_KEY` in your local `.env`,
+then set `google_discovery.enabled: true`. Requests may incur provider
+charges. Only title/location queries go to the search provider; no CV is sent.
+If direct boards supply no candidates meeting the configured filters, Google
+results are checked against an HTTPS ATS host allowlist (19 domains including
+Workday, iCIMS, Taleo, SuccessFactors, Workable and others). Only single
+JobPosting JSON-LD records with company/title and non-expired validity are
+ingested. Google's indexing date is not treated as the posting date.
+Some dynamically rendered or blocked ATS pages cannot be parsed. These are
+discovery integrations, **not** native API connectors for every ATS.
+
+**Validation and duplicates:** direct API membership is evidence the listing
+was on the board at fetch time. `search.validate_listing_pages: true` checks
+up to `validation_limit` eligible results via GET, rejects explicit closure
+or HTTP 404/410, and treats redirects/403/timeouts as uncertain, not closed.
+Google candidates require structured posting data. This cannot establish that
+a company is actively hiring or guarantee applicant counts. Cross-source
+duplicates with the same canonical link are suppressed, including common
+tracking parameters; applied/interview/offer/rejected records are hidden by
+UID or canonical link. Different URLs for the same requisition may still
+escape deduplication. No application is submitted and no email is sent.
