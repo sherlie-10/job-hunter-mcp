@@ -10,6 +10,7 @@ from flask import Flask, render_template, request, jsonify
 from jobhunter.discovery import ats_source, google_url
 from jobhunter.fetchers import fetch_all
 from jobhunter.models import Job
+from jobhunter.emailfind import extract_apply_email
 from jobhunter.search import rank_jobs
 
 TRACKS = {
@@ -41,7 +42,7 @@ CONFIG = {
     "boards": BOARDS,
     "search": {"entry_level": True, "all_india": True, "cv_tracks_only": True,
                "include_unclear": True, "max_years_experience": 2, "max_age_minutes": max(WINDOWS) * 60,
-               "validate_listing_pages": False},
+               "validate_listing_pages": True, "validation_limit": 8},
     "google_discovery": {"enabled": False},
     "gmail": {"create_drafts": False},
     "llm": {"use_for_scoring": False},
@@ -98,7 +99,7 @@ def samples(now):
     ]
 
 
-def shortlist(jobs, hours, track, location, include_unclear, now):
+def shortlist(jobs, hours, track, location, include_unclear, now, workspace=False):
     cfg = copy.deepcopy(CONFIG)
     cfg["search"].update(max_age_minutes=hours * 60, include_unclear=include_unclear)
     if location != "india":
@@ -116,7 +117,20 @@ def shortlist(jobs, hours, track, location, include_unclear, now):
                      "posted": job.posted_at.strftime("%d %b %Y, %H:%M UTC"),
                      "source": job.source, "status": job.listing_status,
                      "url": job.url if ats_source(job.url) else None})
+        if workspace:
+            rows[-1].update(uid=job.uid, track_id=row["track"],
+                            description=job.description[:16000],
+                            recruiter=extract_apply_email(job.description) if job.source != "sample" else None)
     return rows
+
+
+def company_boards():
+    prefixes = {"greenhouse": "https://job-boards.greenhouse.io/",
+                "lever": "https://jobs.lever.co/", "ashby": "https://jobs.ashbyhq.com/",
+                "smartrecruiters": "https://jobs.smartrecruiters.com/"}
+    return sorted(({"name": token, "source": source, "url": prefixes[source] + token}
+                   for source, tokens in BOARDS.items() for token in tokens),
+                  key=lambda row: row["name"].casefold())
 
 
 def create_app(feed=None):
@@ -125,7 +139,7 @@ def create_app(feed=None):
 
     @app.after_request
     def headers(response):
-        response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'"
+        response.headers["Content-Security-Policy"] = "default-src 'none'; style-src 'self'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'" + ("; script-src 'self'" if request.path == "/workspace" else "")
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
@@ -138,7 +152,10 @@ def create_app(feed=None):
         return jsonify(status="ok", mode="read-only-demo")
 
     @app.get("/")
+    @app.get("/workspace")
     def home():
+        workspace = request.path == "/workspace"
+        route = "/workspace" if workspace else "/"
         hours = request.args.get("hours", default=24, type=int)
         if hours not in WINDOWS:
             hours = 24
@@ -155,7 +172,7 @@ def create_app(feed=None):
             jobs, errors, checked, loading = samples(now), 0, None, False
         else:
             jobs, errors, checked, loading = cache.snapshot()
-        results = shortlist(jobs, hours, track, loc, include, now)
+        results = shortlist(jobs, hours, track, loc, include, now, workspace=workspace)
         selected_titles = TRACKS[track][1][:6] if track != "all" else ["AI Engineer", "QA Engineer", "Operations Associate"]
         search_locs = LOCATIONS[loc][1] or ["India"]
         if loc == "remote":
@@ -165,7 +182,8 @@ def create_app(feed=None):
                                checked=checked, loading=loading, hours=hours, track=track,
                                loc=loc, include=include, sample=sample, tracks=TRACKS,
                                locations=LOCATIONS, board_count=sum(len(v) for v in BOARDS.values()),
-                               google_link=link, windows=WINDOWS,
+                               google_link=link, windows=WINDOWS, workspace=workspace, route=route,
+                               companies=company_boards(),
                                wider_hours=next((value for value in WINDOWS if value > hours), None))
     return app
 

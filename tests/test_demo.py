@@ -102,3 +102,22 @@ def test_extended_windows_and_google_link():
     assert b"10 days ago" in result.data
     assert b"Junior AI Engineer 15" not in result.data
     assert CONFIG["search"]["max_age_minutes"] == 336 * 60
+
+
+def test_workspace_is_client_only_and_public_demo_unchanged():
+    feed = FakeFeed()
+    client = create_app(feed).test_client()
+    result = client.get("/workspace?hours=336&track=ai_engineer&unclear=1")
+    assert result.status_code == 200
+    for section in (b'id="profile"', b'id="tracker"', b'id="followups"', b'id="companies"', b'id="draft"'):
+        assert section in result.data
+    assert b"workspace.js" in result.data and b"data-job=" in result.data
+    assert b"private-test@example.com" in result.data  # public posting text in workspace only
+    assert "script-src 'self'" in result.headers["Content-Security-Policy"]
+    assert "connect-src" not in result.headers["Content-Security-Policy"]  # default-src none
+    assert client.post("/workspace", json={"cv":"secret"}).status_code == 405
+    public = client.get("/?hours=336&track=ai_engineer")
+    assert b"private-test@example.com" not in public.data
+    assert b"data-job=" not in public.data and b"workspace.js" not in public.data
+    assert b"My workspace" in public.data
+    assert b'/workspace?' in result.data

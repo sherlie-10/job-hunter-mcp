@@ -1,0 +1,14 @@
+<section class="panel workspace-section" id="profile">
+<h2>My CV profiles</h2><p class="muted">Enter the skills actually listed on each CV. Personal matching happens in your browser; no CV file or CV text is sent to Render.</p>
+<noscript><p class="notice">Enable JavaScript to use the personal workspace. Public searches still work.</p></noscript>
+<div class="workspace-grid">
+<label>Your name<input id="profile-name" maxlength="100" autocomplete="off"></label>
+<label>CV category<select id="profile-track">{% for key, value in tracks.items() %}<option value="{{ key }}">{{ value[0] }}</option>{% endfor %}</select></label>
+<label>CV filename / label<input id="profile-cv" maxlength="200" placeholder="AI Engineer CV.pdf"></label>
+<label>Skills (comma separated)<textarea id="profile-skills" maxlength="3000" rows="3" placeholder="Python, RAG, SQL, LangChain"></textarea></label>
+<label class="wide">Short experience summary<textarea id="profile-summary" maxlength="1400" rows="2" placeholder="Describe your relevant experience honestly"></textarea></label>
+<label class="wide">Optional: paste CV text to detect known skills (not saved)<textarea id="cv-text" maxlength="30000" rows="3" placeholder="Paste CV text here, or enter your skills manually"></textarea></label>
+<button id="extract-cv" type="button" class="secondary">Extract known skills from CV text</button>
+</div><div class="job-actions"><button id="save-profile" type="button">Save CV profile on this device</button><button type="button" class="secondary" id="clear-private">Clear all local data</button></div>
+<p id="workspace-message" role="status" class="muted"></p>
+</section>

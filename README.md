@@ -244,3 +244,23 @@ Do not configure Gmail, private config files, CVs or paid API keys on the
 public service. Google ATS search links can be opened manually for free.
 
 CI runs the original local MCP test suite and dashboard tests on push and PR.
+
+### Personal browser workspace
+
+Open `/workspace` from the public dashboard. Personal skills, profile labels,
+application status, notes, follow-up dates and editable drafts stay in localStorage
+on the current browser. No account, server-side personal storage, or private API
+keys are required. Do not use on a shared device; localStorage is not encrypted,
+and clearing browser data deletes it. Export a private JSON backup to preserve it.
+CV text pasted for skill extraction is used locally and not saved. Personal scores
+are keyword coverage, not LLM scores or hiring probabilities. The company directory
+shows configured public boards. Eight candidate listings per feed refresh receive
+best-effort page validation; others retain ATS-feed status.
+
+The workspace provides manual job collection, duplicate detection, tracking,
+follow-ups and a recruiter email preview. Opening Gmail only pre-fills a compose
+window after confirmation: attach the CV and review yourself. Alternatively export
+a local .eml draft with a selected attachment. No email is sent, and no application
+is submitted. Direct Gmail API drafts with attachments, expanded local company
+directory, LLM scoring and automated polling remain in the existing local MCP
+app; this free hosted workspace cannot access local files or OAuth credentials.

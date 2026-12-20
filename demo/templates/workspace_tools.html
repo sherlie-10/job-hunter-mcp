@@ -1,0 +1,21 @@
+<section class="panel workspace-section" id="tracker">
+<div class="panel-head"><h2>Application tracker <span id="tracker-count"></span></h2><button type="button" id="export-tracker" class="secondary compact">Export backup</button></div>
+<label class="check"><input type="checkbox" id="hide-handled"> Hide already handled jobs in search results</label>
+<div id="tracker-list" class="jobs"></div>
+<details><summary>Add an opportunity from another career page</summary><div class="workspace-grid">
+<label>Role title<input id="manual-title" maxlength="180"></label><label>Company<input id="manual-company" maxlength="180"></label>
+<label>Career page URL<input id="manual-url" type="url" placeholder="https://…" maxlength="1500"></label>
+<label>CV category<select id="manual-track">{% for key, value in tracks.items() %}<option value="{{ key }}">{{ value[0] }}</option>{% endfor %}</select></label>
+<label class="wide">Job description (optional)<textarea id="manual-description" rows="4" maxlength="16000"></textarea></label>
+</div><button type="button" id="manual-add">Save opportunity</button></details>
+<label>Restore a tracker backup (replaces current data after confirmation)<input type="file" id="import-tracker" accept=".json,application/json"></label>
+</section>
+<section class="panel workspace-section" id="followups"><h2>Follow-ups</h2><p class="muted">Upcoming and overdue reminders from your tracker. No automatic notifications or emails.</p><div id="followup-list"></div></section>
+<section class="panel workspace-section" id="companies"><h2>Companies A–Z</h2><p class="muted">Configured public ATS boards, not a complete company directory or guarantee of an opening.</p><label>Filter company<input id="company-query" placeholder="Search company"></label><div class="company-grid">{% for c in companies %}<a class="company-item" data-company="{{ c.name }}" href="{{ c.url }}" target="_blank" rel="noopener noreferrer">{{ c.name }} <small>{{ c.source }}</small></a>{% endfor %}</div><p><a href="{{ google_link }}" target="_blank" rel="noopener noreferrer">Discover more ATS postings on Google ↗</a></p></section>
+<section class="panel workspace-section" id="draft">
+<h2>Recruiter email preview</h2><p class="muted">Select a role to prepare an editable draft. Verify the recipient and attach the recommended CV manually in Gmail. Nothing is sent automatically.</p>
+<div class="workspace-grid"><label>Recipient (verify from original posting)<input id="draft-to" type="email" maxlength="254"></label><label>Recommended CV<input id="draft-cv" readonly></label><label class="wide">Subject<input id="draft-subject" maxlength="250"></label><label class="wide">Message<textarea id="draft-body" rows="10" maxlength="6000"></textarea></label></div>
+<div class="job-actions"><button id="open-gmail" type="button">Open draft in Gmail</button><button id="copy-draft" type="button" class="secondary">Copy draft text</button><button id="save-draft" type="button" class="secondary">Save draft on device</button></div><p id="draft-notice" role="status" class="muted"></p>
+<label>Optional attachment for a downloadable email draft (.eml)<input type="file" id="draft-attachment" accept=".pdf,.doc,.docx"></label><button type="button" class="secondary" id="download-eml">Download email draft with attachment</button>
+<p class="muted">The .eml file can be opened in a compatible mail client; Gmail web does not reliably import it as a draft. Direct Gmail API draft creation with an attached CV remains available in the local MCP app after OAuth authorization.</p>
+</section>
