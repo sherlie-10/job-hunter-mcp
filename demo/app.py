@@ -12,7 +12,7 @@ from jobhunter.fetchers import fetch_all
 from jobhunter.models import Job
 from jobhunter.emailfind import extract_apply_email
 from jobhunter.search import rank_jobs
-from jobhunter.entry import eligible_listing, experience_label
+from jobhunter.entry import eligible_listing, experience_label, experience_evidence
 from jobhunter.tracks import classify
 from jobhunter.dedup import unique_jobs
 from demo.auth import install_auth
@@ -153,6 +153,7 @@ def shortlist(jobs, hours, track, location, include_unclear, now, workspace=Fals
         if workspace:
             rows[-1].update(uid=job.uid, track_id=row["track"],
                             description=job.description[:16000],
+                            experience_evidence=experience_evidence(job),
                             recruiter=extract_apply_email(job.description) if job.source != "sample" else None)
     return rows
 

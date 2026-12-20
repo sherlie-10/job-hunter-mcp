@@ -17,17 +17,89 @@ function matchSkills(job, profile) {
   const matched = list.filter(skill=>new RegExp("(^|[^a-z0-9_])"+skill.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,"\\$&")+"($|[^a-z0-9_])","i").test(jd));
   return {matched, missing:list.filter(s=>!matched.includes(s)), score:list.length?Math.round(100*matched.length/list.length):null};
 }
+const DEGREES=["bca","btech","bsc","mca","masters","phd","other"];
+const SKILL_ALIASES={
+  "python":["python"],"sql":["sql"],"java":["java"],"javascript":["javascript","js"],"typescript":["typescript"],
+  "c++":["c++"],"git":["git","github"],"linux":["linux"],"rest api":["rest api","restful api","rest apis","api integration","apis"],
+  "postman":["postman"],"rag":["rag","retrieval augmented generation","retrieval-augmented generation"],
+  "llm":["llm","llms","large language model","large language models"],"langchain":["langchain"],"langgraph":["langgraph"],
+  "machine learning":["machine learning","ml"],"deep learning":["deep learning"],"nlp":["nlp","natural language processing"],
+  "vector database":["vector database","vector databases","vector db","vector search"],"embeddings":["embeddings","embedding"],
+  "prompt engineering":["prompt engineering"],"ragas":["ragas"],"llm evaluation":["llm evaluation","model evaluation"],
+  "docker":["docker"],"kubernetes":["kubernetes","k8s"],"flask":["flask"],"fastapi":["fastapi"],"pandas":["pandas"],"numpy":["numpy"],
+  "pytorch":["pytorch"],"tensorflow":["tensorflow"],"aws":["aws","amazon web services"],"azure":["azure"],"gcp":["gcp","google cloud"],
+  "react":["react","react.js"],"excel":["excel"],"operations":["operations"],"claims":["claims"],"reporting":["reporting"],
+  "compliance":["compliance"],"documentation":["documentation"],"api testing":["api testing"],"regression testing":["regression testing"],
+  "test automation":["test automation"],"test cases":["test cases"],"selenium":["selenium"],"agentic ai":["agentic ai","ai agents"],
+  "mcp":["mcp","model context protocol"],"n8n":["n8n"],"knowledge graph":["knowledge graph","knowledge graphs"],
+  "claude code":["claude code"],"pytest":["pytest"],"ci/cd":["ci/cd","continuous integration"],"scikit-learn":["scikit-learn","sklearn"],
+  "statistics":["statistics"],"azure openai":["azure openai"],"generative ai":["generative ai","genai"],"data engineering":["data engineering"],
+  "hugging face":["hugging face","huggingface"],"mongodb":["mongodb"],"postgresql":["postgresql","postgres"],"spark":["apache spark","pyspark"]
+};
+function detectSkill(value, term){
+  const escaped=term.replace(/[.*+?^$\x7b\x7d()|[\]\\]/g,"\\$&");
+  return new RegExp("(^|[^a-z0-9_])"+escaped+"($|[^a-z0-9_])","i").test(value);
+}
+function canonicalSkills(value){
+  const input=skills(value);
+  return [...new Set(input.map(s=>Object.keys(SKILL_ALIASES).find(k=>SKILL_ALIASES[k].includes(s))||s))];
+}
+function monthsValue(v){return v===null||v===undefined||v===""?null:Number.isFinite(Number(v))&&Number(v)>=0&&Number(v)<=600?Number(v):null;}
+function cleanEvidence(e){
+  if(!e||typeof e!=="object")return null;
+  const kind=["explicit","early_signal","unknown"].includes(e.kind)?e.kind:"unknown";
+  const min=monthsValue(e.minimum_months);
+  return {kind:kind==="explicit"&&min===null?"unknown":kind,minimum_months:min,maximum_months:monthsValue(e.maximum_months),evidence:text(e.evidence,180),
+    preferred:Array.isArray(e.preferred)?e.preferred.slice(0,3).map(x=>text(typeof x==="string"?x:x?.evidence,180)).filter(Boolean):[]};
+}
+function experienceCheck(j,p){
+  const e=cleanEvidence(j.experience_evidence);
+  const months=monthsValue(p?.months);
+  if(!e||e.kind==="unknown")return {state:"review",label:"Potential match — experience not specified",evidence:e?.preferred?.length?"Preferred experience: "+e.preferred.join(" · "):"No reliable minimum was extracted; check the posting."};
+  if(e.kind==="early_signal")return {state:"review",label:"Potential match — early-career signal",evidence:e.evidence||"Entry-level wording, no numerical minimum."};
+  const requirement=e.minimum_months+" "+(e.minimum_months===1?"month":"months")+" minimum"+(e.maximum_months!==null?" (stated upper range: "+e.maximum_months+" months)":"");
+  if(months===null)return {state:"review",label:"Add relevant experience to compare",evidence:requirement+" · "+e.evidence};
+  return {state:months>=e.minimum_months?"pass":"gap",label:months>=e.minimum_months?"Meets stated experience minimum":"Below stated experience minimum",evidence:requirement+" · Your profile: "+months+" months · "+e.evidence};
+}
+function degreeCheck(j,p){
+  const d=(j.description||"").toLowerCase();
+  const bachelor=/\b(bachelor(?:'s|s)?(?: degree)?|undergraduate degree|any graduate|graduate degree)\b/.test(d);
+  const bca=/\bb\.?c\.?a\.?\b|bachelor of computer applications/.test(d);
+  const btech=/\bb\.?tech\b|\bb\.?e\.?\b\s*[/,]|bachelor of engineering/.test(d);
+  const bsc=/\bb\.?sc\b|bachelor of science/.test(d);
+  const mca=/\bm\.?c\.?a\.?\b|master of computer applications/.test(d);
+  const masters=/\b(master(?:'s|s)? degree|m\.?tech|m\.?s\.? degree)\b/.test(d);
+  const phd=/\bph\.?d\.?\b|doctorate/.test(d);
+  if(!bachelor&&!bca&&!btech&&!bsc&&!mca&&!masters&&!phd)return {state:"review",label:"No degree requirement detected"};
+  const degree=p?.degree;
+  if(!degree)return {state:"review",label:"Add your completed qualification"};
+  const match=(degree==="bca"&&bca)||(degree==="btech"&&btech)||(degree==="bsc"&&bsc)||(degree==="mca"&&mca)||(degree==="masters"&&masters)||(degree==="phd"&&phd);
+  if(match)return {state:"pass",label:"Your qualification is mentioned; verify field and conditions"};
+  if(bachelor&&["bca","btech","bsc","mca","masters","phd"].includes(degree))return {state:"review",label:"Bachelor’s level appears compatible; verify discipline and alternatives"};
+  return {state:"review",label:"Specific qualification mentioned; verify equivalency and whether required"};
+}
+function requirementsFit(j,p){
+  const jd=(j.title+" "+(j.description||"")).toLowerCase();
+  const listed=canonicalSkills(p?.skills), projects=canonicalSkills(p?.projects);
+  const known=[...new Set([...Object.keys(SKILL_ALIASES),...listed,...projects])];
+  const required=known.filter(k=>(SKILL_ALIASES[k]||[k]).some(a=>detectSkill(jd,a)));
+  const matched=required.filter(k=>listed.includes(k)||projects.includes(k));
+  return {score:!p||!required.length||!listed.length&&!projects.length?null:Math.round(100*matched.length/required.length),
+    matched,projectMatches:matched.filter(k=>projects.includes(k)),notEvidenced:required.filter(k=>!matched.includes(k)),total:required.length,
+    experience:experienceCheck(j,p),qualification:degreeCheck(j,p)};
+}
+
 function cleanJob(j) {
   if (!j || typeof j !== "object" || !safeURL(j.url) || !j.title || !j.company) return null;
   return {uid:text(j.uid||safeURL(j.url),1500), title:text(j.title), company:text(j.company), location:text(j.location),
     url:safeURL(j.url), track_id:TRACKS.includes(j.track_id)?j.track_id:TRACKS[0], description:text(j.description,16000),
-    recruiter:text(j.recruiter,254), status:STATUSES.includes(j.status)?j.status:"shortlisted",
+    experience_evidence:cleanEvidence(j.experience_evidence), recruiter:text(j.recruiter,254), status:STATUSES.includes(j.status)?j.status:"shortlisted",
     notes:text(j.notes,2000), followup:/^\d{4}-\d{2}-\d{2}$/.test(j.followup||"")?j.followup:""};
 }
 function cleanState(raw) {
   const s=blank(); if(!raw||typeof raw!=="object") return s;
   s.name=text(raw.name,100); s.hide=raw.hide===true;
-  for(const k of TRACKS) {let p=raw.profiles?.[k]; if(p) s.profiles[k]={cv:text(p.cv),skills:text(p.skills,3000),summary:text(p.summary,1400)};}
+  for(const k of TRACKS) {let p=raw.profiles?.[k]; if(p) s.profiles[k]={cv:text(p.cv),skills:text(p.skills,3000),summary:text(p.summary,1400),months:monthsValue(p.months),degree:DEGREES.includes(p.degree)?p.degree:"",projects:text(p.projects,1500)};}
   if(Array.isArray(raw.jobs)) s.jobs=raw.jobs.slice(0,500).map(cleanJob).filter(Boolean);
   if(raw.draft&&typeof raw.draft==="object") s.draft={to:text(raw.draft.to,254),cv:text(raw.draft.cv),subject:text(raw.draft.subject,250),body:text(raw.draft.body,6000)};
   return s;
@@ -38,7 +110,19 @@ function message(msg) { $("workspace-message").textContent=msg; }
 function persist() { try {localStorage.setItem(KEY,JSON.stringify(state));return true;}catch{message("Browser storage unavailable or full. Export a backup before closing.");return false;} }
 function same(a,b) { return a.uid===b.uid || a.url===b.url || (a.title.toLowerCase()===b.title.toLowerCase() && a.company.toLowerCase()===b.company.toLowerCase() && a.location.toLowerCase()===b.location.toLowerCase()); }
 function profileFor(j) {return state.profiles[j.track_id];}
-function fitText(j) {const p=profileFor(j);const fit=matchSkills(j,p);return fit.score===null?"Configure your CV skills to calculate fit.":`${fit.score}% of your listed skills found · CV: ${p.cv||"No filename"} · Matched: ${fit.matched.join(", ")||"none"} · Not found: ${fit.missing.join(", ")||"none"}`;}
+function renderPersonalFit(node,j){
+  const p=profileFor(j),fit=requirementsFit(j,p);
+  node.replaceChildren();
+  const heading=el("strong",fit.score===null?"Personal match: add your CV skills":fit.score+"% recognized posting skills covered","personal-score");
+  node.append(heading,el("p",fit.total+" recognized skill mentions; not a hiring probability.","muted"));
+  if(fit.matched.length)node.append(el("p","Profile / project evidence: "+fit.matched.join(", ")));
+  if(fit.projectMatches.length)node.append(el("p","Project evidence: "+fit.projectMatches.join(", "),"muted"));
+  if(fit.notEvidenced.length&&p)node.append(el("p","Not evidenced in your profile: "+fit.notEvidenced.join(", "),"muted"));
+  node.append(el("p",fit.experience.label,"fit-indicator "+fit.experience.state),el("p",fit.experience.evidence,"muted"),
+    el("p",fit.qualification.label,"fit-indicator "+fit.qualification.state));
+  if(p?.cv)node.append(el("p","Recommended CV: "+p.cv,"muted"));
+}
+
 function el(tag, label, cls) {const n=document.createElement(tag);if(label!==undefined)n.textContent=label;if(cls)n.className=cls;return n;}
 function button(label, action) {const b=el("button",label,"secondary");b.type="button";b.addEventListener("click",action);return b;}
 function labelField(label, field) {const l=el("label",label);l.append(field);return l;}
@@ -49,6 +133,23 @@ function addJob(raw) {
   state.jobs.push(j);if(persist())message("Saved to your tracker.");render();return true;
 }
 function dateToday(){const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");}
+function comparePersonal(a,b){
+  const order={pass:2,review:1,gap:0};
+  return (order[b.fit.experience.state]-order[a.fit.experience.state])||
+         ((b.fit.score??-1)-(a.fit.score??-1))||a.index-b.index;
+}
+function reorderPersonal(){
+  const sort=$("personal-sort");
+  if(!sort)return;
+  const cards=[...document.querySelectorAll("[data-job]")].map((node,index)=>{
+    if(!node.dataset.originalIndex)node.dataset.originalIndex=String(index);
+    const j=JSON.parse(node.dataset.job);
+    return {node,index:Number(node.dataset.originalIndex),fit:requirementsFit(j,profileFor(j))};
+  });
+  cards.sort(sort.value==="personal"?comparePersonal:(a,b)=>a.index-b.index);
+  const container=cards[0]?.node.parentNode;
+  if(container)for(const card of cards)container.append(card.node);
+}
 function render(){
   const tracker=$("tracker-list"), follow=$("followup-list");tracker.replaceChildren();follow.replaceChildren();
   $("tracker-count").textContent="("+state.jobs.length+")";
@@ -56,7 +157,7 @@ function render(){
   for(const j of state.jobs){
     const card=el("article",undefined,"tracker-card");
     const a=el("a",j.title+" · "+j.company);a.href=j.url;a.target="_blank";a.rel="noopener noreferrer";const heading=el("h3");heading.append(a);card.append(heading);
-    card.append(el("p",fitText(j),"personal-fit"));
+    const panel=el("div",undefined,"personal-fit");renderPersonalFit(panel,j);card.append(panel);
     const status=el("select");for(const v of STATUSES){const o=el("option",v);o.value=v;status.append(o);}status.value=j.status;
     const notes=el("textarea");notes.rows=2;notes.maxLength=2000;notes.value=j.notes;
     const due=el("input");due.type="date";due.value=j.followup;
@@ -68,15 +169,16 @@ function render(){
   if(!due.length)follow.append(el("p","No scheduled follow-ups.","muted"));
   for(const j of due)follow.append(el("p",j.followup+" · "+(j.followup<dateToday()?"Overdue":j.followup===dateToday()?"Due today":"Upcoming")+" · "+j.title+" at "+j.company));
   for(const card of document.querySelectorAll("[data-job]")){
-    const j=JSON.parse(card.dataset.job);card.querySelector(".personal-fit").textContent=fitText(j);
+    const j=JSON.parse(card.dataset.job);renderPersonalFit(card.querySelector(".personal-fit"),j);
     const existing=state.jobs.find(x=>same(x,j));const save=card.querySelector(".save-job");
     if(save){save.disabled=!!existing;save.textContent=existing?"Saved · "+existing.status:"Save to tracker";}
     card.hidden=!!(state.hide&&existing&&["applied","interview","offer","rejected","skipped"].includes(existing.status));
   }
+  reorderPersonal();
 }
-function loadProfile(){const p=state.profiles[$("profile-track").value]||{};$("profile-cv").value=p.cv||"";$("profile-skills").value=p.skills||"";$("profile-summary").value=p.summary||"";}
+function loadProfile(){const p=state.profiles[$("profile-track").value]||{};$("profile-cv").value=p.cv||"";$("profile-skills").value=p.skills||"";$("profile-summary").value=p.summary||"";$("profile-months").value=p.months??"";$("profile-degree").value=p.degree||"";$("profile-projects").value=p.projects||"";}
 function draft(j){
-  const p=profileFor(j)||{},fit=matchSkills(j,p);$("draft-to").value=j.recruiter||"";$("draft-cv").value=p.cv||"Choose the relevant CV";
+  const p=profileFor(j)||{},fit=requirementsFit(j,p);$("draft-to").value=j.recruiter||"";$("draft-cv").value=p.cv||"Choose the relevant CV";
   $("draft-subject").value="Application: "+j.title+(state.name?" — "+state.name:"");
   $("draft-body").value="Hello Hiring Team,\n\nI am writing to express my interest in the "+j.title+" role at "+j.company+". "+(p.summary||"")+(fit.matched.length?" My relevant skills include "+fit.matched.slice(0,5).join(", ")+".":"")+"\n\nI would welcome the opportunity to discuss my suitability for the role. Thank you for your time.\n\nBest regards,\n"+(state.name||"");
   $("draft-notice").textContent=j.recruiter?"Possible recruitment email from the posting; verify before use.":"No confirmed recruiter email; check the original career posting.";
@@ -89,14 +191,14 @@ function companyMatches(row,q,category,coverage,letter,city=""){
 function init(){
   $("profile-name").value=state.name;loadProfile();$("hide-handled").checked=state.hide;
   $("profile-track").addEventListener("change",loadProfile);
+  $("personal-sort")?.addEventListener("change",reorderPersonal);
   $("extract-cv").addEventListener("click",()=>{
     const raw=$("cv-text").value;if(!raw.trim()){message("Paste CV text first.");return;}
-    const vocabulary="Python, SQL, Java, JavaScript, TypeScript, C++, Git, Linux, REST API, API, Postman, RAG, LLM, LangChain, LangGraph, machine learning, deep learning, NLP, vector database, embeddings, prompt engineering, RAGAS, LLM evaluation, Docker, Kubernetes, Flask, FastAPI, pandas, numpy, PyTorch, TensorFlow, AWS, Azure, GCP, React, Excel, operations, claims, reporting, compliance, documentation, process, quality, API testing, regression testing, test automation, test cases, Selenium";
-    const extracted=matchSkills({title:"",description:raw},{skills:vocabulary}).matched;
+    const extracted=Object.keys(SKILL_ALIASES).filter(k=>SKILL_ALIASES[k].some(a=>detectSkill(raw,a)));
     $("profile-skills").value=[...new Set([...skills($("profile-skills").value),...extracted])].join(", ");
     $("cv-text").value="";message("Detected "+extracted.length+" known skills. Verify and edit the list before saving.");
   });
-  $("save-profile").addEventListener("click",()=>{state.name=$("profile-name").value;state.profiles[$("profile-track").value]={cv:$("profile-cv").value,skills:$("profile-skills").value,summary:$("profile-summary").value};if(persist())message("CV profile saved on this device.");render();});
+  $("save-profile").addEventListener("click",()=>{state.name=$("profile-name").value;state.profiles[$("profile-track").value]={cv:$("profile-cv").value,skills:$("profile-skills").value,summary:$("profile-summary").value,months:monthsValue($("profile-months").value),degree:$("profile-degree").value,projects:$("profile-projects").value};if(persist())message("CV profile saved on this device.");render();});
   $("clear-private").addEventListener("click",()=>{if(confirm("Delete all CV profiles, drafts and tracked jobs stored on this device?")){state=blank();try{localStorage.removeItem(KEY);}catch{}$("profile-name").value="";$("cv-text").value="";$("draft-attachment").value="";loadProfile();$("hide-handled").checked=false;for(const id of ["draft-to","draft-cv","draft-subject","draft-body"])$(id).value="";render();message("Local data cleared.");}});
   $("hide-handled").addEventListener("change",()=>{state.hide=$("hide-handled").checked;persist();render();});
   document.querySelectorAll("[data-job]").forEach(card=>{const j=JSON.parse(card.dataset.job);card.querySelector(".save-job")?.addEventListener("click",()=>addJob({...j,status:"shortlisted"}));card.querySelector(".draft-job")?.addEventListener("click",()=>draft(j));});
@@ -150,4 +252,4 @@ function init(){
 }
 function restoreDraft(){for(const key of ["to","cv","subject","body"])$("draft-"+key).value=state.draft?.[key]||"";}
 if(typeof document!=="undefined")init();
-if(typeof module!=="undefined")module.exports={matchSkills,cleanJob,cleanState,same,companyMatches};
+if(typeof module!=="undefined")module.exports={matchSkills,cleanJob,cleanState,same,companyMatches,requirementsFit,experienceCheck,degreeCheck,comparePersonal};

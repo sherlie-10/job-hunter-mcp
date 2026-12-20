@@ -322,3 +322,17 @@ workspace, optional listed roles with unverified publication dates appear with a
 explicit label; they are not counted as confirmed fresh. The public demo defaults
 to strict dates. Expanded AI/ML adjacent title matching is deterministic and
 entry-level requirements still apply.
+
+### Evidence-based personal matching
+
+The private workspace profile stores relevant professional experience in months,
+completed qualification and verified project skill tags in browser-local storage.
+The server extracts numeric experience ranges/months, explicit no-experience
+requirements and early-career signals, preserving ambiguous requirements for
+review. Preferred requirements are identified separately on a best-effort basis.
+The personal browser score is the percentage of recognized skill mentions from
+the posting covered by profile or project skill tags, not a hiring probability.
+Education and experience comparisons are separate; a degree mention or numeric
+minimum does not guarantee eligibility. Missing evidence never becomes a
+positive eligibility claim. Results can be ordered by personal fit or original
+search ranking. No private CV or profile data goes to the hosted server.

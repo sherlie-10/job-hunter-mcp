@@ -37,3 +37,31 @@ test("directory city filter does not assume unknown locations",()=>{
   assert.ok(!companyMatches(row,"","","","","Delhi"));
   assert.ok(!companyMatches({...row,cities:""},"","","","","Pune"));
 });
+
+test("requirements coverage denominator is posting skills, project skills count as evidence",()=>{
+  const {requirementsFit}=require("../demo/static/workspace.js");
+  const j={title:"AI Engineer",description:"BCA accepted. Python, RAG, large language models, Docker.",experience_evidence:{kind:"explicit",minimum_months:6,maximum_months:24,evidence:"6–24 months experience"}};
+  const p={skills:"Python, SQL, Excel",projects:"retrieval augmented generation, LLM",months:7,degree:"bca"};
+  const result=requirementsFit(j,p);
+  assert.equal(result.score,75);
+  assert.deepEqual(result.projectMatches,["rag","llm"]);
+  assert.deepEqual(result.notEvidenced,["docker"]);
+  assert.equal(result.experience.state,"pass");
+  assert.equal(result.qualification.state,"pass");
+  assert.equal(requirementsFit(j,{...p,months:2}).experience.state,"gap");
+});
+test("missing experience or qualification is not fabricated as eligible",()=>{
+  const {requirementsFit,experienceCheck}=require("../demo/static/workspace.js");
+  assert.equal(requirementsFit({title:"AI Engineer",description:"BTech required. Python."},{skills:"Python",degree:"bca"}).qualification.state,"review");
+  assert.equal(experienceCheck({experience_evidence:{kind:"explicit",minimum_months:0}},{}).state,"review");
+  assert.equal(experienceCheck({experience_evidence:{kind:"unknown"}},{months:7}).state,"review");
+  assert.equal(experienceCheck({experience_evidence:{kind:"early_signal",evidence:"junior"}},{months:7}).state,"review");
+  const old=cleanState({profiles:{ai_engineer:{skills:"Python"}}});
+  assert.equal(old.profiles.ai_engineer.months,null);
+});
+
+test("personal sort puts known experience match ahead of uncertain or below minimum",()=>{
+  const {comparePersonal}=require("../demo/static/workspace.js");
+  const rows=[{index:0,fit:{experience:{state:"gap"},score:100}},{index:1,fit:{experience:{state:"review"},score:100}},{index:2,fit:{experience:{state:"pass"},score:70}}];
+  assert.deepEqual(rows.sort(comparePersonal).map(x=>x.index),[2,1,0]);
+});
