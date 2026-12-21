@@ -25,7 +25,7 @@ The project includes a deployed Flask portfolio dashboard, an access-controlled 
 | Employer directory | 672 distinct employer entries |
 | Configured public ATS board IDs | 320 across four hosted providers |
 | Search windows | 24 hours, 3, 5, 7, 14 and 30 days |
-| Automated tests | 82 passed (74 Python + 8 JavaScript) |
+| Previous verified automated tests | 82 passed (74 Python + 8 JavaScript); additional workspace regressions added below |
 | Deployment | Render free tier |
 | Continuous integration | [Passing GitHub Actions run](https://github.com/sherlie-10/job-hunter-mcp/actions/runs/50631104385) |
 
@@ -40,11 +40,11 @@ Directory and board counts are configuration/snapshot counts, not a count of liv
 | Expanded discovery | Employer career directory and Google ATS search links; optional structured search-provider ingestion locally |
 | Early-career eligibility | Extracts required experience ranges, months, junior signals and preferred requirements |
 | CV matching | Skills, project skills, degree and relevant professional experience in the owner workspace; optional LLM scoring locally |
-| Explainability | Matched skills, gaps, experience evidence and qualification review flags |
+| Explainability | CV-listed vs project-only evidence, explicit required vs preferred skills, experience and qualification evidence, application-readiness guidance |
 | Deduplication | Canonical posting URLs, source IDs and tracker-aware filtering |
 | Listing validation | Board membership, bounded best-effort link validation and explicit closure detection |
 | Application tracker | Status, notes, follow-up reminders and private backup export |
-| Recruiter assistance | Editable drafts; local Gmail API draft creation with CV attachment, or browser compose preview |
+| Recruiter assistance | Editable application emails and referral messages based on saved profile evidence; local Gmail API draft creation with CV attachment, or browser compose preview |
 | Engineering evaluation | Deterministic regression examples, automated tests, feed health endpoint and CI |
 
 ## System architecture
@@ -88,8 +88,8 @@ The hosted dashboard and local MCP share job-fetching and ranking utilities but 
 2. **Filter:** Apply the selected time window, role category, location and early-career criteria.
 3. **Validate:** Suppress canonical-link duplicates and exclude explicitly closed listings when detected.
 4. **Extract evidence:** Identify numeric experience minimums/ranges, months, no-experience and junior signals. Keep missing or ambiguous requirements for review.
-5. **Rank:** Compare recognized posting skills with the selected CV profile and project skill tags. The owner can sort by personal match or original ranking.
-6. **Review:** Show skill coverage, separately compare education and professional experience, and allow manual selection of the CV and application link.
+5. **Rank:** Compare recognized posting skills with the selected CV profile and project skill tags. Separate explicit required skills, preferred skills and ambiguous mentions; rank by experience evidence, application-readiness guidance, explicit requirement coverage and overall coverage. The owner can also select the original ranking.
+6. **Review:** Distinguish CV-listed and project-only evidence, highlight required skill gaps, compare education and professional experience separately, and prepare an editable application or referral message. No profile data leaves the browser during matching.
 
 For the hosted personal workspace, the skill-coverage score is:
 
@@ -99,7 +99,7 @@ recognized posting skills covered by profile or project skills
               recognized skills mentioned in posting
 ```
 
-If no recognized skills are identified, the score is unavailable. Experience and qualification comparisons are separate from this percentage. A missing experience requirement is a potential match, not confirmed eligibility. The hosted matcher is **rule-based**, not a trained ML model or hiring-probability predictor.
+If no recognized skills or saved skill evidence are available, the score is unavailable. Explicit required skill coverage uses the same formula restricted to skills in clearly required wording or sections. Preferred skills and ambiguous mentions do not trigger required-skill gaps. Mixed or conflicting wording is deliberately left unclassified. The readiness guidance highlights experience gaps, missing required skill evidence or uncertain eligibility; it never confirms eligibility or rejects an application. Experience and qualification comparisons are separate from these percentages. A missing experience requirement is a potential match, not confirmed eligibility. The hosted matcher is **rule-based**, not a trained ML model or hiring-probability predictor.
 
 The three supported CV tracks are AI Engineering, QA & AI Evaluation, and Operations. The existing local pipeline supports optional LLM scoring using private configuration; enabling it can share CV/job content with that provider and may incur charges.
 
@@ -112,7 +112,7 @@ The owner workspace supports:
 - CV profile labels, verified skills, project skill tags, qualification and relevant professional experience in months.
 - Personal matching, saved jobs, follow-ups, notes and application tracking.
 - Searchable employer directory spanning product companies, IT services, advisory, startups, banking/GCC, industrial and business services.
-- Editable recruiter email preview, Gmail compose handoff, and local `.eml` draft export.
+- Editable recruiter email and referral-message drafts using CV-listed and project-only evidence, copy-to-clipboard, Gmail compose handoff, and local `.eml` draft export. Referral drafts include the original HTTPS posting link but do not invent job IDs, recipients, skills or attachments.
 - Browser-local data export/import.
 
 Personal data lives in browser localStorage, not in a hosted database. It does not sync between devices, is not encrypted at rest by this app, and can be lost when browser storage is cleared. Use a trusted device and keep an appropriate private backup. Sign-out does not erase browser-local data. The hosted workspace cannot access local CV files directly or create Gmail API drafts.
@@ -246,14 +246,14 @@ python -m compileall -q jobhunter demo server.py
 node --test tests/test_workspace.js
 ```
 
-[GitHub Actions](.github/workflows/ci.yml) runs the Python suite, compilation checks and JavaScript tests on pushes and pull requests. The latest matching release passed 82 automated tests covering ATS adapters, search filters, freshness, duplicates, tracking, draft behavior, access control, experience evidence and personal skill matching.
+[GitHub Actions](.github/workflows/ci.yml) runs the Python suite, compilation checks and JavaScript tests on pushes and pull requests. The previous verified release passed 82 automated tests covering ATS adapters, search filters, freshness, duplicates, tracking, draft behavior, access control, experience evidence and personal skill matching. The expanded workspace suite adds six regression checks for requirement context, ambiguous wording, readiness, evidence-backed outreach and ranking. Run `node --test tests/test_workspace.js` for the 14-case workspace suite.
 
 ## Design decisions and limitations
 
 - **Employer coverage:** 672 employer records do not mean 672 automatically searchable feeds. The hosted dashboard configures 320 board identifiers across four providers and links remaining employers to manual career portals. Some feeds fail, change, or return incomplete data. SmartRecruiters page/detail fetches are bounded for free-hosting reliability.
 - **Freshness:** Greenhouse update timestamps and missing dates are not proof of posting. Optional unverified-date results are labeled separately in the owner workspace; strict searches exclude them. Google's index time is not the posting date.
 - **Listing status:** ATS membership is evidence at fetch time, not proof a vacancy is genuinely hiring. Best-effort validation handles explicit closures and 404/410; redirects, blocks and timeouts remain uncertain. Different URLs can still represent the same requisition.
-- **Matching:** Deterministic keyword and experience extraction can miss synonyms, complex requirements and degree equivalencies. Always review the original job description. The score is not a hiring probability.
+- **Matching:** Deterministic keyword and experience extraction can miss synonyms, complex requirements and degree equivalencies. Required/preferred classification depends on explicit wording, formatting, and section headings; a flattened or ambiguous posting may be classified as unclear. CV-listed skills are self-reported, not verified professional experience; project-only skills are labeled separately. Always review the original job description. The score is not a hiring probability.
 - **Scale:** The free service retains a bounded early-career India candidate set, publishes progressive results, and displays up to 250 ranked rows per search. It does not continuously crawl every employer or every job board.
 - **Human control:** There are no automatic job applications or email sends. Review postings, recipient addresses and CV content manually.
 
