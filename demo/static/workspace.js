@@ -78,15 +78,58 @@ function degreeCheck(j,p){
   if(bachelor&&["bca","btech","bsc","mca","masters","phd"].includes(degree))return {state:"review",label:"Bachelor’s level appears compatible; verify discipline and alternatives"};
   return {state:"review",label:"Specific qualification mentioned; verify equivalency and whether required"};
 }
+// Classify recognized mentions conservatively. Mixed or context-free wording stays unclassified.
+function skillContexts(description, mentioned){
+  const result={required:[],preferred:[],unclassified:[]};
+  const seen=new Map(mentioned.map(k=>[k,new Set()]));
+  const optional=/\b(?:preferred|nice[ -]to[ -]have|desirable|optional|bonus|a plus|not (?:strictly )?required|not mandatory)\b/i;
+  const required=/\b(?:required|must[ -]have|mandatory|minimum qualifications?|essential)\b/i;
+  let section="unclassified";
+  const blocks=String(description||"").split(/\r?\n|(?<=[.!?;])\s+/).map(x=>x.trim()).filter(Boolean);
+  for(const block of blocks){
+    const heading=block.match(/^(required skills|requirements|required qualifications|minimum qualifications|must[ -]haves?|essential skills|preferred skills|preferred qualifications|nice[ -]to[ -]haves?|desirable skills|responsibilities|about (?:us|the role)|benefits)\s*(?::|$)/i);
+    if(heading){
+      const h=heading[1];
+      section=/^(preferred|nice|desirable)/i.test(h)?"preferred":/^(responsibilities|about|benefits)/i.test(h)?"unclassified":"required";
+    }
+    const body=heading?block.slice(heading[0].length).trim():block;
+    if(!body)continue;
+    // Do not guess mandatory status from a sentence containing competing cues.
+    const opt=optional.test(body),req=required.test(body.replace(/\bnot (?:strictly )?required\b/gi,"").replace(/\bnot mandatory\b/gi,""));
+    const context=opt&&req?"mixed":opt?"preferred":req?"required":section;
+    for(const k of mentioned){
+      if((SKILL_ALIASES[k]||[k]).some(a=>detectSkill(body,a)))seen.get(k).add(context);
+    }
+  }
+  for(const k of mentioned){
+    const evidence=seen.get(k);
+    const kind=evidence.has("mixed")||evidence.has("required")&&evidence.has("preferred")?"unclassified":
+      evidence.has("required")?"required":evidence.has("preferred")?"preferred":"unclassified";
+    result[kind].push(k);
+  }
+  return result;
+}
 function requirementsFit(j,p){
   const jd=(j.title+" "+(j.description||"")).toLowerCase();
   const listed=canonicalSkills(p?.skills), projects=canonicalSkills(p?.projects);
   const known=[...new Set([...Object.keys(SKILL_ALIASES),...listed,...projects])];
   const required=known.filter(k=>(SKILL_ALIASES[k]||[k]).some(a=>detectSkill(jd,a)));
   const matched=required.filter(k=>listed.includes(k)||projects.includes(k));
-  return {score:!p||!required.length||!listed.length&&!projects.length?null:Math.round(100*matched.length/required.length),
-    matched,projectMatches:matched.filter(k=>projects.includes(k)),notEvidenced:required.filter(k=>!matched.includes(k)),total:required.length,
-    experience:experienceCheck(j,p),qualification:degreeCheck(j,p)};
+  const context=skillContexts(j.description,required);
+  const hasProfile=!!p&&(listed.length+projects.length>0);
+  const missing=required.filter(k=>!matched.includes(k));
+  const requiredGaps=context.required.filter(k=>missing.includes(k));
+  const experience=experienceCheck(j,p),qualification=degreeCheck(j,p);
+  const requiredScore=hasProfile&&context.required.length?Math.round(100*(context.required.length-requiredGaps.length)/context.required.length):null;
+  let action={state:"review",label:"Review the original posting",reason:"Some eligibility or skill requirements are unclear."};
+  if(!hasProfile)action={state:"review",label:"Add your CV profile",reason:"Personal matching needs verified skills."};
+  else if(experience.state==="gap")action={state:"gap",label:"Experience gap",reason:"Your relevant experience is below the stated minimum."};
+  else if(requiredGaps.length)action={state:"gap",label:"Check required skill gaps",reason:"Verify whether these skills are essential before applying: "+requiredGaps.join(", ")+"."};
+  else if(experience.state==="pass"&&qualification.state==="pass"&&requiredScore===100)action={state:"pass",label:"Promising match",reason:"Stated experience, qualification mention and recognized required skills align; confirm eligibility on the employer site."};
+  return {score:!hasProfile||!required.length?null:Math.round(100*matched.length/required.length),
+    matched,cvMatches:matched.filter(k=>listed.includes(k)),projectMatches:matched.filter(k=>projects.includes(k)),
+    projectOnly:matched.filter(k=>projects.includes(k)&&!listed.includes(k)),notEvidenced:missing,total:required.length,
+    context,requiredGaps,requiredScore,action,experience,qualification};
 }
 
 function cleanJob(j) {
@@ -113,11 +156,17 @@ function profileFor(j) {return state.profiles[j.track_id];}
 function renderPersonalFit(node,j){
   const p=profileFor(j),fit=requirementsFit(j,p);
   node.replaceChildren();
-  const heading=el("strong",fit.score===null?"Personal match: add your CV skills":fit.score+"% recognized posting skills covered","personal-score");
-  node.append(heading,el("p",fit.total+" recognized skill mentions; not a hiring probability.","muted"));
-  if(fit.matched.length)node.append(el("p","Profile / project evidence: "+fit.matched.join(", ")));
-  if(fit.projectMatches.length)node.append(el("p","Project evidence: "+fit.projectMatches.join(", "),"muted"));
-  if(fit.notEvidenced.length&&p)node.append(el("p","Not evidenced in your profile: "+fit.notEvidenced.join(", "),"muted"));
+  const heading=el("strong",fit.score===null?(fit.total?"Personal match: add CV skills":"No recognized skill mentions"):(fit.score+"% recognized skill coverage"),"personal-score");
+  node.append(heading,el("p",fit.total+" skill mentions · heuristic, not a hiring probability.","muted"),
+    el("p",fit.action.label,"fit-indicator "+fit.action.state),el("p",fit.action.reason,"muted"));
+  if(fit.requiredScore!==null)node.append(el("p","Explicit required skills: "+fit.requiredScore+"% covered ("+fit.context.required.join(", ")+")"));
+  if(fit.context.preferred.length)node.append(el("p","Preferred / optional: "+fit.context.preferred.join(", "),"muted"));
+  if(fit.context.unclassified.length)node.append(el("p","Requirement unclear: "+fit.context.unclassified.join(", "),"muted"));
+  if(fit.cvMatches.length)node.append(el("p","CV-listed evidence: "+fit.cvMatches.join(", ")));
+  if(fit.projectOnly.length)node.append(el("p","Project-only evidence: "+fit.projectOnly.join(", "),"muted"));
+  if(fit.requiredGaps.length&&p)node.append(el("p","Required skills not evidenced: "+fit.requiredGaps.join(", "),"fit-indicator gap"));
+  const otherGaps=fit.notEvidenced.filter(k=>!fit.requiredGaps.includes(k));
+  if(otherGaps.length&&p)node.append(el("p","Other mentions not evidenced: "+otherGaps.join(", "),"muted"));
   node.append(el("p",fit.experience.label,"fit-indicator "+fit.experience.state),el("p",fit.experience.evidence,"muted"),
     el("p",fit.qualification.label,"fit-indicator "+fit.qualification.state));
   if(p?.cv)node.append(el("p","Recommended CV: "+p.cv,"muted"));
@@ -136,6 +185,8 @@ function dateToday(){const d=new Date();return [d.getFullYear(),String(d.getMont
 function comparePersonal(a,b){
   const order={pass:2,review:1,gap:0};
   return (order[b.fit.experience.state]-order[a.fit.experience.state])||
+         (order[b.fit.action?.state||"review"]-order[a.fit.action?.state||"review"])||
+         ((b.fit.requiredScore??-1)-(a.fit.requiredScore??-1))||
          ((b.fit.score??-1)-(a.fit.score??-1))||a.index-b.index;
 }
 function reorderPersonal(){
@@ -162,7 +213,7 @@ function render(){
     const notes=el("textarea");notes.rows=2;notes.maxLength=2000;notes.value=j.notes;
     const due=el("input");due.type="date";due.value=j.followup;
     card.append(labelField("Status",status),labelField("Notes",notes),labelField("Follow-up date",due));
-    card.append(button("Save changes",()=>{j.status=status.value;j.notes=notes.value;j.followup=due.value;persist();render();}),button("Preview email",()=>draft(j)),button("Remove",()=>{if(confirm("Remove this saved opportunity?")){state.jobs=state.jobs.filter(x=>x!==j);persist();render();}}));
+    card.append(button("Save changes",()=>{j.status=status.value;j.notes=notes.value;j.followup=due.value;persist();render();}),button("Preview email",()=>draft(j)),button("Referral message",()=>draft(j,"referral")),button("Remove",()=>{if(confirm("Remove this saved opportunity?")){state.jobs=state.jobs.filter(x=>x!==j);persist();render();}}));
     tracker.append(card);
   }
   const due=state.jobs.filter(j=>j.followup&&!["rejected","offer","skipped"].includes(j.status)).sort((a,b)=>a.followup.localeCompare(b.followup));
@@ -177,11 +228,32 @@ function render(){
   reorderPersonal();
 }
 function loadProfile(){const p=state.profiles[$("profile-track").value]||{};$("profile-cv").value=p.cv||"";$("profile-skills").value=p.skills||"";$("profile-summary").value=p.summary||"";$("profile-months").value=p.months??"";$("profile-degree").value=p.degree||"";$("profile-projects").value=p.projects||"";}
-function draft(j){
-  const p=profileFor(j)||{},fit=requirementsFit(j,p);$("draft-to").value=j.recruiter||"";$("draft-cv").value=p.cv||"Choose the relevant CV";
-  $("draft-subject").value="Application: "+j.title+(state.name?" — "+state.name:"");
-  $("draft-body").value="Hello Hiring Team,\n\nI am writing to express my interest in the "+j.title+" role at "+j.company+". "+(p.summary||"")+(fit.matched.length?" My relevant skills include "+fit.matched.slice(0,5).join(", ")+".":"")+"\n\nI would welcome the opportunity to discuss my suitability for the role. Thank you for your time.\n\nBest regards,\n"+(state.name||"");
-  $("draft-notice").textContent=j.recruiter?"Possible recruitment email from the posting; verify before use.":"No confirmed recruiter email; check the original career posting.";
+// Draft only from fields supplied by the owner. Never imply a project skill is professional experience.
+function outreachDraft(j,p={},name="",mode="application"){
+  const fit=requirementsFit(j,p);
+  const title=text(j.title),company=text(j.company),summary=text(p.summary,1400).trim();
+  const months=monthsValue(p.months);
+  const background=summary||(months!==null&&months>0?"I have "+months+" month"+(months===1?"":"s")+" of relevant professional experience.":"");
+  const cvEvidence=fit.cvMatches.length?"My CV lists "+fit.cvMatches.slice(0,5).join(", ")+".":"";
+  const projectEvidence=fit.projectOnly.length?"My projects also demonstrate "+fit.projectOnly.slice(0,4).join(", ")+".":"";
+  const profileText=[background,cvEvidence,projectEvidence].filter(Boolean).join(" ");
+  const referral=mode==="referral";
+  const opening=referral?"I'm interested in the "+title+" opening at "+company+".":"I'm writing to express interest in the "+title+" role at "+company+".";
+  const closing=referral?"Would you be comfortable referring me or connecting me with the hiring team if my profile is suitable? I can share my CV.":"I'd welcome the opportunity to discuss my fit and can share my CV for review.";
+  const url=safeURL(j.url);
+  return {subject:(referral?"Referral request: ":"Application: ")+title+(name?" — "+text(name,100):""),
+    body:[referral?"Hi,":"Hello Hiring Team,",opening+(profileText?" "+profileText:""),...(referral&&url?["Job link: "+url]:[]),closing,"Thank you for your time.\n"+(referral?"":"Best regards,\n")+text(name,100)].join("\n\n")};
+}
+function draft(j,mode="application"){
+  const p=profileFor(j)||{},fit=requirementsFit(j,p);
+  const d=outreachDraft(j,p,state.name,mode);
+  $("draft-to").value=mode==="referral"?"":j.recruiter||"";
+  $("draft-cv").value=p.cv||"Choose the relevant CV";
+  $("draft-subject").value=d.subject;
+  $("draft-body").value=d.body;
+  const notice=mode==="referral"?"Copy to WhatsApp or LinkedIn, or enter a verified recipient. No referral was requested automatically.":
+    j.recruiter?"Possible recruitment email from the posting; verify before use.":"No confirmed recruiter email; check the original career posting.";
+  $("draft-notice").textContent=notice+(fit.action.state==="gap"?" Review eligibility before contacting anyone: "+fit.action.reason:"");
   $("draft").scrollIntoView();
 }
 function draftValues(){return {to:$("draft-to").value,cv:$("draft-cv").value,subject:$("draft-subject").value,body:$("draft-body").value};}
@@ -201,7 +273,7 @@ function init(){
   $("save-profile").addEventListener("click",()=>{state.name=$("profile-name").value;state.profiles[$("profile-track").value]={cv:$("profile-cv").value,skills:$("profile-skills").value,summary:$("profile-summary").value,months:monthsValue($("profile-months").value),degree:$("profile-degree").value,projects:$("profile-projects").value};if(persist())message("CV profile saved on this device.");render();});
   $("clear-private").addEventListener("click",()=>{if(confirm("Delete all CV profiles, drafts and tracked jobs stored on this device?")){state=blank();try{localStorage.removeItem(KEY);}catch{}$("profile-name").value="";$("cv-text").value="";$("draft-attachment").value="";loadProfile();$("hide-handled").checked=false;for(const id of ["draft-to","draft-cv","draft-subject","draft-body"])$(id).value="";render();message("Local data cleared.");}});
   $("hide-handled").addEventListener("change",()=>{state.hide=$("hide-handled").checked;persist();render();});
-  document.querySelectorAll("[data-job]").forEach(card=>{const j=JSON.parse(card.dataset.job);card.querySelector(".save-job")?.addEventListener("click",()=>addJob({...j,status:"shortlisted"}));card.querySelector(".draft-job")?.addEventListener("click",()=>draft(j));});
+  document.querySelectorAll("[data-job]").forEach(card=>{const j=JSON.parse(card.dataset.job);card.querySelector(".save-job")?.addEventListener("click",()=>addJob({...j,status:"shortlisted"}));card.querySelector(".draft-job")?.addEventListener("click",()=>draft(j));card.querySelector(".referral-job")?.addEventListener("click",()=>draft(j,"referral"));});
   $("manual-add").addEventListener("click",()=>{const j={title:$("manual-title").value.trim(),company:$("manual-company").value.trim(),url:$("manual-url").value.trim(),track_id:$("manual-track").value,description:$("manual-description").value};if(addJob(j)){for(const id of ["manual-title","manual-company","manual-url","manual-description"])$(id).value="";}});
   let directoryLetter="", directoryLimit=60;
   function filterCompanies(){
@@ -252,4 +324,4 @@ function init(){
 }
 function restoreDraft(){for(const key of ["to","cv","subject","body"])$("draft-"+key).value=state.draft?.[key]||"";}
 if(typeof document!=="undefined")init();
-if(typeof module!=="undefined")module.exports={matchSkills,cleanJob,cleanState,same,companyMatches,requirementsFit,experienceCheck,degreeCheck,comparePersonal};
+if(typeof module!=="undefined")module.exports={matchSkills,cleanJob,cleanState,same,companyMatches,requirementsFit,experienceCheck,degreeCheck,comparePersonal,skillContexts,outreachDraft};
