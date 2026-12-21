@@ -65,3 +65,53 @@ test("personal sort puts known experience match ahead of uncertain or below mini
   const rows=[{index:0,fit:{experience:{state:"gap"},score:100}},{index:1,fit:{experience:{state:"review"},score:100}},{index:2,fit:{experience:{state:"pass"},score:70}}];
   assert.deepEqual(rows.sort(comparePersonal).map(x=>x.index),[2,1,0]);
 });
+
+test("required, preferred and unspecified context remain separate",()=>{
+  const {requirementsFit}=require("../demo/static/workspace.js");
+  const j={title:"AI Engineer",description:"Required skills:\nPython and RAG\nPreferred skills:\nDocker\nResponsibilities:\nWork with AWS."};
+  const r=requirementsFit(j,{skills:"Python",projects:"RAG",months:6});
+  assert.deepEqual(r.context.required,["python","rag"]);
+  assert.deepEqual(r.context.preferred,["docker"]);
+  assert.deepEqual(r.context.unclassified,["aws"]);
+  assert.equal(r.requiredScore,100);
+  assert.deepEqual(r.requiredGaps,[]);
+  assert.deepEqual(r.cvMatches,["python"]);
+  assert.deepEqual(r.projectOnly,["rag"]);
+});
+test("ambiguous or competing context does not produce a mandatory gap",()=>{
+  const {requirementsFit}=require("../demo/static/workspace.js");
+  const r=requirementsFit({title:"AI Engineer",description:"Python required and Docker preferred. SQL is not required. RAG required. RAG preferred."},{skills:"Python"});
+  assert.deepEqual(r.context.required,[]);
+  assert.deepEqual(r.context.preferred,["sql"]);
+  assert.deepEqual(r.context.unclassified,["python","rag","docker"]);
+});
+test("known required gaps and experience gaps guide action",()=>{
+  const {requirementsFit}=require("../demo/static/workspace.js");
+  const j={title:"AI Engineer",description:"BCA accepted. Required skills: Python, RAG. Preferred skills: Docker.",experience_evidence:{kind:"explicit",minimum_months:6}};
+  const p={skills:"Python",months:6,degree:"bca"};
+  assert.equal(requirementsFit(j,p).action.label,"Check required skill gaps");
+  assert.equal(requirementsFit(j,{...p,months:1}).action.label,"Experience gap");
+  assert.equal(requirementsFit(j,{...p,projects:"RAG"}).action.state,"pass");
+});
+test("referral uses real posting link and separates project-only evidence",()=>{
+  const {outreachDraft}=require("../demo/static/workspace.js");
+  const d=outreachDraft({...job,description:"Python, RAG, Docker"},{skills:"Python",projects:"RAG",months:6},"Candidate","referral");
+  assert.match(d.subject,/Referral request/);
+  assert.match(d.body,/6 months of relevant professional experience/);
+  assert.match(d.body,/My CV lists python/);
+  assert.match(d.body,/My projects also demonstrate rag/);
+  assert.match(d.body,/https:\/\/jobs\.lever\.co\/example\/1/);
+  assert.doesNotMatch(d.body,/docker|CV is attached/i);
+});
+test("draft with absent profile does not invent skill claims or an attachment",()=>{
+  const {outreachDraft}=require("../demo/static/workspace.js");
+  const d=outreachDraft(job);
+  assert.doesNotMatch(d.body,/Python|RAG|months|attached/i);
+  assert.match(d.body,/can share my CV/);
+});
+test("personal ranking favors action confidence before optional skill coverage",()=>{
+  const {comparePersonal}=require("../demo/static/workspace.js");
+  const rows=[{index:0,fit:{experience:{state:"pass"},action:{state:"gap"},score:100,requiredScore:50}},
+    {index:1,fit:{experience:{state:"pass"},action:{state:"review"},score:60,requiredScore:100}}];
+  assert.deepEqual(rows.sort(comparePersonal).map(x=>x.index),[1,0]);
+});

@@ -5,7 +5,7 @@
 <label>Your name<input id="profile-name" maxlength="100" autocomplete="off"></label>
 <label>CV category<select id="profile-track">{% for key, value in tracks.items() %}<option value="{{ key }}">{{ value[0] }}</option>{% endfor %}</select></label>
 <label>CV filename / label<input id="profile-cv" maxlength="200" placeholder="AI Engineer CV.pdf"></label>
-<label>Skills (comma separated)<textarea id="profile-skills" maxlength="3000" rows="3" placeholder="Python, RAG, SQL, LangChain"></textarea></label>
+<label>Verified CV-listed skills (comma separated)<textarea id="profile-skills" maxlength="3000" rows="3" placeholder="Python, RAG, SQL, LangChain"></textarea></label>
 <label>Relevant professional experience (months)<input id="profile-months" type="number" min="0" max="600" step="1" placeholder="e.g. 6"></label>
 <label>Highest completed qualification<select id="profile-degree"><option value="">Not specified</option><option value="bca">BCA</option><option value="btech">BE / BTech</option><option value="bsc">BSc / other bachelor's</option><option value="mca">MCA</option><option value="masters">Other master's</option><option value="phd">PhD</option><option value="other">Other qualification</option></select></label>
 <label class="wide">Project skills (comma separated; only what you used)<textarea id="profile-projects" maxlength="1500" rows="2" placeholder="RAG, LangChain, REST API, Flask"></textarea></label>
